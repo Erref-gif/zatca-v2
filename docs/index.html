@@ -1,39 +1,47 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><title>ZATCA V2 - فحص الفاتورة</title>
-<style>body{font-family:sans-serif;background:#0f172a;color:white;padding:20px;max-width:500px;margin:auto}input{width:100%;padding:10px;margin:5px 0;border-radius:8px;border:0}button{width:100%;padding:12px;background:#22c55e;border:0;border-radius:8px;font-size:18px;cursor:pointer}#res{margin-top:15px;padding:15px;border-radius:8px;background:#1e293b}</style>
-</head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZATCA V2 - فحص الفاتورة</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:#F8FAFC;color:#0F172A}
+header{background:#fff;border-bottom:1px solid #E2E8F0;padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:18px}header span{font-size:13px;color:#64748B}
+main{max-width:640px;margin:28px auto;padding:0 16px}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:8px;padding:22px}
+.card h1{font-size:22px;margin:0 0 6px}.card p{color:#64748B;font-size:14px;margin:0 0 18px;line-height:1.6}
+label{font-size:13px;font-weight:600;display:block;margin:14px 0 6px}
+input{width:100%;padding:11px 12px;border:1px solid #CBD5E1;border-radius:6px;font-size:15px}
+button{width:100%;margin-top:20px;padding:12px;background:#0F172A;color:#fff;border:0;border-radius:6px;font-size:15px;font-weight:600;cursor:pointer}
+#result{margin-top:16px;padding:12px;border-radius:6px;font-size:14px;display:none}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.top a{font-size:13px;color:#0F172A;text-decoration:none;font-weight:600}
+footer{text-align:center;color:#94A3B8;font-size:12px;margin:24px 0}
+</style></head>
 <body>
-<h2>فحص فاتورة ZATCA - V2</h2>
-<input id="vat_number" placeholder="الرقم الضريبي" value="300123456700003">
-<input id="invoice_number" placeholder="رقم الفاتورة" value="INV-001">
-<input id="date" value="2026-12-08">
-<input id="subtotal" type="number" placeholder="المبلغ قبل الضريبة" value="100">
-<input id="vat" type="number" placeholder="الضريبة" value="15">
-<input id="total" type="number" placeholder="المبلغ الكلي" value="115">
-<button onclick="check()">افحص الفاتورة</button>
-<div id="res">النتيجة تظهر هنا</div>
+<header><b>ZATCA V2</b><span>نظام مطابقة الفواتير الإلكترونية</span></header>
+<main>
+<div class="top"><span style="font-size:13px;color:#64748B">فحص الفاتورة</span><a href="dashboard.html">لوحة الشريك →</a></div>
+<div class="card">
+<h1>فحص فاتورة</h1>
+<p>أدخل بيانات الفاتورة للتحقق من مطابقتها لمتطلبات هيئة الزكاة والضريبة والجمارك.</p>
+<label>المبلغ قبل الضريبة</label><input id="sub" type="number" value="100">
+<label>نسبة الضريبة %</label><input id="vat" type="number" value="15">
+<label>الإجمالي</label><input id="tot" type="number" value="115">
+<button onclick="check()">فحص الفاتورة</button>
+<div id="result"></div>
+</div>
+</main>
+<footer>ZATCA V2 - نسخة الشركاء - 2026</footer>
 <script>
 function check(){
-  let errors=[];
-  let vat_number=document.getElementById('vat_number').value;
-  let inv=document.getElementById('invoice_number').value;
-  let date=document.getElementById('date').value;
-  let subtotal=parseFloat(document.getElementById('subtotal').value)||0;
-  let vat=parseFloat(document.getElementById('vat').value)||0;
-  let total=parseFloat(document.getElementById('total').value)||0;
-  if(!vat_number) errors.push("الرقم الضريبي ناقص");
-  if(!inv) errors.push("رقم الفاتورة ناقص");
-  if(!date) errors.push("تاريخ الفاتورة ناقص");
-  if(total<=0) errors.push("المبلغ الكلي لازم يكون أكبر من 0");
-  let expected=Math.round(subtotal*0.15*100)/100;
-  if(Math.abs(vat-expected)>0.01) errors.push("الضريبة غالطة: لازم تكون "+expected+" ماشي "+vat);
-  if(Math.abs((subtotal+vat)-total)>0.01) errors.push("المجموع غالط: subtotal + vat لازم يساوي total");
-  let el=document.getElementById('res');
-  if(errors.length==0){ el.style.background="#14532d"; el.innerHTML="<b>PASSED - فاتورة صحيحة</b>"; }
-  else{ el.style.background="#7f1d1d"; el.innerHTML="<b>REJECTED - فاتورة مرفوضة</b><br>"+errors.join("<br>"); }
+let s=parseFloat(document.getElementById('sub').value);
+let v=parseFloat(document.getElementById('vat').value);
+let t=parseFloat(document.getElementById('tot').value);
+let r=document.getElementById('result');r.style.display='block';
+let exp=s+s*v/100;
+if(v!==15){r.style.background='#FEF2F2';r.style.border='1px solid #FECACA';r.innerHTML='<b>مرفوضة - REJECTED</b><br>نسبة الضريبة يجب أن تكون 15% حسب أنظمة الزكاة والضريبة والجمارك.'}
+else if(Math.abs(exp-t)>0.01){r.style.background='#FEF2F2';r.style.border='1px solid #FECACA';r.innerHTML='<b>مرفوضة - REJECTED</b><br>الإجمالي غير صحيح. الإجمالي الصحيح هو '+exp.toFixed(2)}
+else{r.style.background='#F0FDF4';r.style.border='1px solid #BBF7D0';r.innerHTML='<b>مقبولة - PASSED</b><br>الفاتورة مطابقة للمتطلبات.'}
 }
 </script>
-</body>
-</html>
-<a href="dashboard.html" style="color:#22c55e">لوحة الشريك →</a>
+</body></html>
