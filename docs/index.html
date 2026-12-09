@@ -4,31 +4,45 @@
 <title>ZATCA V2 - فحص الفاتورة</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:#F8FAFC;color:#0F172A}
-header{background:#fff;border-bottom:1px solid #E2E8F0;padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
-header b{font-size:18px}header span{font-size:13px;color:#64748B}
-nav{background:#fff;border-bottom:1px solid #E2E8F0;padding:10px 20px;display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+header{background:#fff;border-bottom:1px solid #E2E8F0;padding:16px 20px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:19px;letter-spacing:-0.2px}header span{font-size:12px;color:#64748B;border:1px solid #E2E8F0;padding:5px 10px;border-radius:20px;background:#F8FAFC}
+nav{background:#fff;border-bottom:1px solid #E2E8F0;padding:11px 20px;display:flex;gap:20px;justify-content:center}
 nav a{font-size:13px;color:#0F172A;text-decoration:none;font-weight:600}
-main{max-width:640px;margin:28px auto;padding:0 16px}
-.card{background:#fff;border:1px solid #E2E8F0;border-radius:8px;padding:22px}
-.card h1{font-size:22px;margin:0 0 6px}.card p{color:#64748B;font-size:14px;margin:0 0 18px;line-height:1.6}
+main{max-width:720px;margin:32px auto;padding:0 16px}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:10px;padding:26px;margin-bottom:16px;box-shadow:0 1px 3px rgba(15,23,42,0.04)}
+.card h1{font-size:24px;margin:0 0 8px;letter-spacing:-0.3px}.card h2{font-size:16px;margin:0 0 14px}.card p{color:#64748B;font-size:14px;margin:0 0 18px;line-height:1.7}
 label{font-size:13px;font-weight:600;display:block;margin:14px 0 6px}
-input{width:100%;padding:11px 12px;border:1px solid #CBD5E1;border-radius:6px;font-size:15px}
-button{width:100%;margin-top:20px;padding:12px;background:#0F172A;color:#fff;border:0;border-radius:6px;font-size:15px;font-weight:600;cursor:pointer}
+input{width:100%;padding:12px 12px;border:1px solid #CBD5E1;border-radius:6px;font-size:15px}
+button{width:100%;margin-top:20px;padding:13px;background:#0F172A;color:#fff;border:0;border-radius:6px;font-size:15px;font-weight:600;cursor:pointer}
 #result{margin-top:16px;padding:12px;border-radius:6px;font-size:14px;display:none}
-footer{text-align:center;color:#94A3B8;font-size:12px;margin:24px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tool{background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:16px;text-decoration:none;color:#0F172A}
+.tool b{font-size:14px;display:block}.tool span{font-size:12px;color:#64748B;line-height:1.5;display:block;margin-top:4px}
+footer{text-align:center;color:#94A3B8;font-size:12px;margin:28px 0}
 </style></head>
 <body>
-<header><b>ZATCA V2</b><span>نظام مطابقة الفواتير الإلكترونية</span></header>
-<nav><a href="dashboard.html">لوحة الشريك</a><a href="how.html">كيف يعمل النظام</a><a href="vat-check.html">فحص الرقم الضريبي</a><a href="report.html">تقرير PDF</a><a href="xml.html">فحص XML</a><a href="qr.html">فحص QR</a><a href="api.html">API</a><a href="partner.html">ملف الشريك</a></nav>
+<header><b>ZATCA V2</b><span>نسخة الشركاء • Partner Edition</span></header>
+<nav><a href="dashboard.html">لوحة الشريك</a><a href="partner.html">ملف الشريك</a><a href="how.html">كيف يعمل النظام</a></nav>
 <main>
 <div class="card">
 <h1>فحص فاتورة</h1>
-<p>أدخل بيانات الفاتورة للتحقق من مطابقتها لمتطلبات هيئة الزكاة والضريبة والجمارك.</p>
+<p>تحقق من مطابقة الفاتورة لمتطلبات هيئة الزكاة والضريبة والجمارك، قبل إرسالها إلى منصة فاتورة.</p>
 <label>المبلغ قبل الضريبة</label><input id="sub" type="number" value="100">
 <label>نسبة الضريبة %</label><input id="vat" type="number" value="15">
 <label>الإجمالي</label><input id="tot" type="number" value="115">
 <button onclick="check()">فحص الفاتورة</button>
 <div id="result"></div>
+</div>
+<div class="card">
+<h2>أدوات الشريك</h2>
+<div class="grid">
+<a class="tool" href="vat-check.html"><b>فحص الرقم الضريبي</b><span>15 رقما، يبدأ وينتهي بالرقم 3</span></a>
+<a class="tool" href="xml.html"><b>فحص XML</b><span>فحص ملف XML الخاص بالفاتورة</span></a>
+<a class="tool" href="qr.html"><b>فحص QR</b><span>فحص محتوى رمز الاستجابة السريعة</span></a>
+<a class="tool" href="report.html"><b>تقرير PDF</b><span>تقرير يحمل شعار الشريك</span></a>
+<a class="tool" href="dashboard.html"><b>لوحة الشريك</b><span>جميع العملاء وجميع الفواتير</span></a>
+<a class="tool" href="api.html"><b>واجهة برمجية API</b><span>ربط أنظمة نقاط البيع والمحاسبة</span></a>
+</div>
 </div>
 </main>
 <footer>ZATCA V2 - نسخة الشركاء - 2026</footer>
@@ -39,7 +53,7 @@ let v=parseFloat(document.getElementById('vat').value);
 let t=parseFloat(document.getElementById('tot').value);
 let r=document.getElementById('result');r.style.display='block';
 let exp=s+s*v/100;
-if(v!==15){r.style.background='#FEF2F2';r.style.border='1px solid #FECACA';r.innerHTML='<b>مرفوضة - REJECTED</b><br>نسبة الضريبة يجب أن تكون 15% حسب أنظمة الزكاة والضريبة والجمارك.'}
+if(v!==15){r.style.background='#FEF2F2';r.style.border='1px solid #FECACA';r.innerHTML='<b>مرفوضة - REJECTED</b><br>يجب أن تكون نسبة الضريبة 15% وفق أنظمة الزكاة والضريبة والجمارك.'}
 else if(Math.abs(exp-t)>0.01){r.style.background='#FEF2F2';r.style.border='1px solid #FECACA';r.innerHTML='<b>مرفوضة - REJECTED</b><br>الإجمالي غير صحيح. الإجمالي الصحيح هو '+exp.toFixed(2)}
 else{r.style.background='#F0FDF4';r.style.border='1px solid #BBF7D0';r.innerHTML='<b>مقبولة - PASSED</b><br>الفاتورة مطابقة للمتطلبات.'}
 }
