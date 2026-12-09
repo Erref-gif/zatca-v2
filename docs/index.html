@@ -6,6 +6,8 @@
 *{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:#F8FAFC;color:#0F172A}
 header{background:#fff;border-bottom:1px solid #E2E8F0;padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
 header b{font-size:18px}header span{font-size:13px;color:#64748B}
+nav{background:#fff;border-bottom:1px solid #E2E8F0;padding:10px 20px;display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+nav a{font-size:13px;color:#0F172A;text-decoration:none;font-weight:600}
 main{max-width:640px;margin:28px auto;padding:0 16px}
 .card{background:#fff;border:1px solid #E2E8F0;border-radius:8px;padding:22px}
 .card h1{font-size:22px;margin:0 0 6px}.card p{color:#64748B;font-size:14px;margin:0 0 18px;line-height:1.6}
@@ -13,17 +15,15 @@ label{font-size:13px;font-weight:600;display:block;margin:14px 0 6px}
 input{width:100%;padding:11px 12px;border:1px solid #CBD5E1;border-radius:6px;font-size:15px}
 button{width:100%;margin-top:20px;padding:12px;background:#0F172A;color:#fff;border:0;border-radius:6px;font-size:15px;font-weight:600;cursor:pointer}
 #result{margin-top:16px;padding:12px;border-radius:6px;font-size:14px;display:none}
-.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
-.top a{font-size:13px;color:#0F172A;text-decoration:none;font-weight:600}
 footer{text-align:center;color:#94A3B8;font-size:12px;margin:24px 0}
 </style></head>
 <body>
 <header><b>ZATCA V2</b><span>نظام مطابقة الفواتير الإلكترونية</span></header>
+<nav><a href="dashboard.html">لوحة الشريك</a><a href="how.html">كيف يعمل النظام</a><a href="vat-check.html">فحص الرقم الضريبي</a><a href="report.html">تقرير PDF</a><a href="xml.html">فحص XML</a></nav>
 <main>
-<div class="top"><span style="font-size:13px;color:#64748B">فحص الفاتورة</span><span><a href="dashboard.html">لوحة الشريك →</a> | <a href="dashboard.html">لوحة الشريك →</a> | <a href="how.html">كيف يعمل النظام →</a> | <a href="vat-check.html">فحص الرقم الضريبي →</a> | <a
-    href="report.html">تقرير PDF →</a>
+<div class="card">
 <h1>فحص فاتورة</h1>
-<p>أدخل بيانات الفاتورة للتحقق من مطابقتها لمتطلبات هيئة الزكاة والضريبة والجمارك.</p><a href="dashboard.html">لوحة الشريك →</a> | <a href="how.html">كيف يعمل النظام →</a> | <a href="vat-check.html">فحص الرقم الضريبي →</a> | <a href="report.html">تقرير PDF →</a> | <a href="xml.html">فحص XML →</a>
+<p>أدخل بيانات الفاتورة للتحقق من مطابقتها لمتطلبات هيئة الزكاة والضريبة والجمارك.</p>
 <label>المبلغ قبل الضريبة</label><input id="sub" type="number" value="100">
 <label>نسبة الضريبة %</label><input id="vat" type="number" value="15">
 <label>الإجمالي</label><input id="tot" type="number" value="115">
