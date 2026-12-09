@@ -3,45 +3,36 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>لوحة الشريك - ZATCA V2</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:#F8FAFC;color:#0F172A}
-header{background:#fff;border-bottom:1px solid #E2E8F0;padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
-header b{font-size:18px}header span{font-size:13px;color:#64748B}
-main{max-width:720px;margin:28px auto;padding:0 16px}
-.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
-.top a{font-size:13px;color:#0F172A;text-decoration:none;font-weight:600}
-.cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
-.card{background:#fff;border:1px solid #E2E8F0;border-radius:8px;padding:18px}
-.card span{font-size:13px;color:#64748B}.card b{font-size:28px;display:block;margin-top:6px}
-.card small{font-size:12px;color:#64748B}
-.box{background:#fff;border:1px solid #E2E8F0;border-radius:8px;padding:18px;margin-top:16px}
-.box h3{margin:0 0 12px;font-size:16px}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th{text-align:right;color:#64748B;font-size:12px;font-weight:600;padding:8px 0;border-bottom:1px solid #E2E8F0}
-td{padding:10px 0;border-bottom:1px solid #F1F5F9}
-.badge{font-size:12px;padding:4px 8px;border-radius:20px;background:#F0FDF4;border:1px solid #BBF7D0;color:#15803D}
-.badge-w{background:#FFFBEB;border:1px solid #FDE68A;color:#92400E}
-footer{text-align:center;color:#94A3B8;font-size:12px;margin:24px 0}
-@media(max-width:600px){.cards{grid-template-columns:1fr}}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Arial,sans-serif;background:#FFFFFF;color:#0F172A}
+header{background:#fff;border-bottom:1px solid #E2E8F0;padding:16px 24px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:20px}header span{font-size:11px;border:1px solid #0F172A;padding:6px 12px;border-radius:20px;font-weight:700}
+.hero{max-width:720px;margin:40px auto 24px;padding:0 20px}
+.hero h1{font-size:32px;margin:0 0 8px;letter-spacing:-0.6px;font-weight:800}.hero p{color:#64748B;font-size:15px;line-height:1.7;margin:0}
+main{max-width:720px;margin:0 auto;padding:0 16px 32px}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px}
+.stat{background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:18px;text-align:center}.stat b{font-size:24px;display:block}.stat span{font-size:12px;color:#64748B}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:20px;box-shadow:0 4px 20px rgba(15,23,42,0.04)}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:right;color:#64748B;font-size:12px;padding:10px 8px;border-bottom:1px solid #E2E8F0}td{padding:12px 8px;border-bottom:1px solid #F1F5F9}
+a{color:#0F172A;text-decoration:none;font-weight:600}
+.badge{padding:5px 10px;border-radius:20px;font-size:12px;font-weight:700}.ok{background:#F0FDF4;color:#166534;border:1px solid #BBF7D0}.no{background:#FEF2F2;color:#991B1B;border:1px solid #FECACA}
+.top{display:flex;gap:16px;justify-content:center;padding:12px;border-bottom:1px solid #F1F5F9}.top a{font-size:13px}
+footer{text-align:center;color:#94A3B8;font-size:12px;margin:28px 0}
 </style></head>
 <body>
-<header><b>ZATCA V2</b><span>لوحة الشريك</span></header>
+<header><b>ZATCA V2</b><span>نسخة الشركاء • PARTNER EDITION</span></header>
+<div class="top"><a href="index.html">← فحص الفاتورة</a><a href="partner.html">ملف الشريك →</a></div>
+<div class="hero"><h1>لوحة الشريك</h1><p>جميع عملائك، جميع فواتيرهم، المقبولة والمرفوضة، مع سبب الرفض وطريقة التصحيح.</p></div>
 <main>
-<div class="top"><span style="font-size:13px;color:#64748B">نظرة عامة</span><a href="index.html">← فحص الفاتورة</a> | <a href="partners.html">الشركاء →</a>
-<div class="card"><span>إجمالي الفواتير المفحوصة</span><b>5</b><small>آخر 30 يوم</small></div>
-<div class="card"><span>مقبولة</span><b style="color:#15803D">1</b><small>20% نسبة القبول</small></div>
-<div class="card"><span>مرفوضة</span><b style="color:#DC2626">4</b><small>80% تحتاج تصحيح</small></div>
+<div class="stats"><div class="stat"><b>5</b><span>إجمالي الفواتير</span></div><div class="stat"><b>1</b><span>مقبولة</span></div><div class="stat"><b>4</b><span>مرفوضة</span></div></div>
+<div class="card">
+<table><tr><th>رقم الفاتورة</th><th>الإجمالي</th><th>النتيجة</th></tr>
+<tr><td><a href="invoice.html">INV-001</a></td><td>115.00 ريال</td><td><span class="badge ok">مقبولة</span></td></tr>
+<tr><td><a href="invoice-002.html">INV-002</a></td><td>110.00 ريال</td><td><span class="badge no">مرفوضة - ضريبة غير صحيحة</span></td></tr>
+<tr><td><a href="invoice-003.html">INV-003</a></td><td>115.00 ريال</td><td><span class="badge no">مرفوضة - رقم ضريبي ناقص</span></td></tr>
+<tr><td>INV-004</td><td>230.00 ريال</td><td><span class="badge no">مرفوضة - إجمالي غير صحيح</span></td></tr>
+<tr><td>INV-005</td><td>115.00 ريال</td><td><span class="badge no">مرفوضة - رقم ضريبي لا يبدأ بـ 3</span></td></tr>
+</table>
 </div>
-<div class="box"><h3>الشركاء</h3>
-<table><tr><th>الشريك</th><th>الزبائن</th><th>الحالة</th></tr>
-<tr><td>Partner-01</td><td>3 زبائن</td><td><span class="badge">نشط</span></td></tr>
-<tr><td>Partner-02</td><td>0 زبائن</td><td><span class="badge badge-w">في الانتظار</span></td></tr>
-</table></div>
-<div class="box"><h3>آخر الفواتير</h3>
-<table><tr><th>رقم الفاتورة</th><th>النتيجة</th><th>السبب</th></tr>
-<tr><td><a href="invoice.html" style="color:#0F172A;font-weight:600">INV-001</a></td><td>مقبولة</td><td>مطابقة</td></tr>
-<tr><td><a href="invoice-002.html" style="color:#0F172A;font-weight:600">INV-002</a></td><td>مرفوضة</td><td>نسبة الضريبة غير صحيحة</td></tr>
-<tr><td><a href="invoice-003.html" style="color:#0F172A;font-weight:600">INV-003</a></td><td>مرفوضة</td><td>الرقم الضريبي ناقص</td></tr>
-</table></div>
 </main>
 <footer>ZATCA V2 - نسخة الشركاء - 2026</footer>
 </body></html>
