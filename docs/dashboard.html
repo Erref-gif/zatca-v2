@@ -6,12 +6,12 @@
 *{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Arial,sans-serif;background:#FFFFFF;color:#0F172A}
 header{background:#fff;border-bottom:1px solid #E2E8F0;padding:16px 24px;display:flex;justify-content:space-between;align-items:center}
 header b{font-size:20px}header span{font-size:11px;border:1px solid #0F172A;padding:6px 12px;border-radius:20px;font-weight:700}
-.hero{max-width:800px;margin:40px auto 24px;padding:0 20px}
+.hero{max-width:820px;margin:40px auto 24px;padding:0 20px}
 .hero h1{font-size:32px;margin:0 0 8px;font-weight:800}.hero p{color:#64748B;font-size:15px;line-height:1.7;margin:0}
-main{max-width:800px;margin:0 auto;padding:0 16px 32px}
+main{max-width:820px;margin:0 auto;padding:0 16px 32px}
 .stats{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin-bottom:16px}
 .stat{background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:16px;text-align:center}.stat b{font-size:22px;display:block}.stat span{font-size:12px;color:#64748B}
-.tableWrap{overflow-x:auto}.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:20px;margin-bottom:16px;box-shadow:0 4px 20px rgba(15,23,42,0.04)}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:20px;margin-bottom:16px;box-shadow:0 4px 20px rgba(15,23,42,0.04)}
 .card h2{font-size:17px;margin:0 0 12px}
 table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:right;color:#64748B;font-size:12px;padding:10px 8px;border-bottom:1px solid #E2E8F0}td{padding:12px 8px;border-bottom:1px solid #F1F5F9;vertical-align:top}
 a{color:#0F172A;text-decoration:none;font-weight:600}
@@ -30,38 +30,64 @@ label{font-size:13px;font-weight:600;display:block;margin:12px 0 6px}input{width
 <body>
 <header><b>FatoraCheck</b><span>نسخة الشركاء • PARTNER EDITION</span></header>
 <div class="top"><a href="index.html">← فحص الفاتورة</a><a href="partner.html">ملف الشريك →</a></div>
-<div class="hero"><h1>لوحة الشريك</h1><p>جميع عملائك، جميع فواتيرهم، المقبولة والمرفوضة، مع سبب الرفض وطريقة التصحيح.</p><div style="margin-top:16px"><a class="btn" href="index.html">+ فحص فاتورة جديدة</a><button class="btn2" onclick="openModal()">+ إضافة عميل</button></div></div>
+<div class="hero"><h1>لوحة الشريك</h1><p>جميع عملائك، جميع فواتيرهم، المقبولة والمرفوضة، مع سبب الرفض والإجراء المقترح.</p><div style="margin-top:16px"><a class="btn" href="index.html">+ فحص فاتورة جديدة</a><button class="btn2" onclick="openModal()">+ إضافة عميل</button></div></div>
 <main>
-<div class="stats"><div class="stat"><b id="cCount">3</b><span>عملاء نشطون</span></div><div class="stat"><b>5</b><span>فواتير مفحوصة</span></div><div class="stat"><b>20%</b><span>نسبة القبول • آخر 30 يوما</span></div><div class="stat"><b>1</b><span>عميل يحتاج تدخلك</span></div></div>
-<div class="card"><div class="tableWrap"><h2>العملاء</h2><input id="searchClient" oninput="searchClients()" placeholder="ابحث باسم العميل..." style="width:100%;padding:11px;border:1px solid #CBD5E1;border-radius:8px;margin-bottom:12px;font-size:13px">
-<table><tr><th>العميل</th><th>الفواتير</th><th>نسبة القبول</th><th>آخر فحص</th><th>الحالة</th></tr><tbody id="clients">
-<tr><td><b>شركة النور للتجارة</b><br><span style="color:#64748B;font-size:12px">الرياض</span></td><td>5</td><td>20%</td><td>اليوم</td><td><span class="badge warn">يحتاج مراجعة</span></td></tr>
-<tr><td><b>مؤسسة الهدف</b><br><span style="color:#64748B;font-size:12px">مكة</span></td><td>0</td><td>—</td><td>—</td><td><span class="badge">لم يبدأ</span></td></tr>
-<tr><td><b>متجر روافد</b><br><span style="color:#64748B;font-size:12px">جدة</span></td><td>3</td><td>100%</td><td>أمس</td><td><span class="badge ok">سليم</span></td></tr>
-</tbody></table></div>
+<div class="stats"><div class="stat"><b id="sClients">-</b><span>عملاء نشطون</span></div><div class="stat"><b id="sInvoices">-</b><span>فواتير مفحوصة</span></div><div class="stat"><b id="sRate">-</b><span>نسبة القبول • آخر 30 يوما</span></div><div class="stat"><b id="sNeed">-</b><span>عميل يحتاج تدخلك</span></div></div>
+<div class="card"><h2>العملاء</h2><input id="searchClient" oninput="render()" placeholder="ابحث باسم العميل..." style="width:100%;padding:11px;border:1px solid #CBD5E1;border-radius:8px;margin-bottom:12px;font-size:13px">
+<table><tr><th>العميل</th><th>الفواتير</th><th>نسبة القبول</th><th>آخر فحص</th><th>الحالة</th></tr><tbody id="clients"></tbody></table></div>
 <div class="card"><h2>الفواتير</h2>
 <div class="filters">
-<select id="fClient" onchange="filterRows()"><option value="all">كل العملاء</option><option value="النور">شركة النور للتجارة</option><option value="روافد">متجر روافد</option></select>
-<select id="fStatus" onchange="filterRows()"><option value="all">كل الحالات</option><option value="ok">مقبولة</option><option value="no">مرفوضة</option></select>
-<select id="fDate" onchange="filterRows()"><option value="all">كل التواريخ</option><option value="today">اليوم</option><option value="yesterday">أمس</option></select>
+<select id="fClient" onchange="render()"><option value="all">كل العملاء</option></select>
+<select id="fStatus" onchange="render()"><option value="all">كل الحالات</option><option value="ok">مقبولة</option><option value="no">مرفوضة</option></select>
 </div>
-<table><tr><th>الفاتورة</th><th>العميل</th><th>النتيجة</th><th>طريقة التصحيح</th><th>إجراء</th></tr><tbody id="invoices">
-<tr data-client="النور" data-status="ok" data-date="today"><td><a href="invoice.html">INV-001</a></td><td>شركة النور للتجارة</td><td><span class="badge ok">مقبولة</span></td><td>لا يوجد إجراء</td><td><button class="mini" onclick="location.href='index.html'">إعادة فحص</button><button class="mini" onclick="location.href='report.html'">PDF</button></td></tr>
-<tr data-client="النور" data-status="no" data-date="today"><td><a href="invoice-002.html">INV-002</a></td><td>شركة النور للتجارة</td><td><span class="badge no">مرفوضة</span></td><td>صحح الإجمالي إلى 115.00 ريال</td><td><button class="mini" onclick="location.href='index.html'">إعادة فحص</button><button class="mini" onclick="location.href='report.html'">PDF</button></td></tr>
-<tr data-client="النور" data-status="no" data-date="today"><td><a href="invoice-003.html">INV-003</a></td><td>شركة النور للتجارة</td><td><span class="badge no">مرفوضة</span></td><td>أضف رقما ضريبيا يبدأ وينتهي بـ 3</td><td><button class="mini" onclick="location.href='index.html'">إعادة فحص</button><button class="mini" onclick="location.href='report.html'">PDF</button></td></tr>
-<tr data-client="روافد" data-status="ok" data-date="yesterday"><td>INV-004</td><td>متجر روافد</td><td><span class="badge ok">مقبولة</span></td><td>لا يوجد إجراء</td><td><button class="mini" onclick="location.href='index.html'">إعادة فحص</button><button class="mini" onclick="location.href='report.html'">PDF</button></td></tr>
-</tbody></table></div>
+<table><tr><th>الفاتورة</th><th>العميل</th><th>النتيجة</th><th>الإجراء المقترح</th><th>إجراء</th></tr><tbody id="invoices"></tbody></table>
+<p style="font-size:12px;color:#64748B;margin-top:12px">زر PDF يولد تقرير الفاتورة للشريك، وليس رفع ملف PDF.</p></div>
 </main>
 <div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="box"><h3>إضافة عميل جديد</h3><p>أدخل اسم المنشأة والمدينة، وسيظهر العميل مباشرة في الجدول.</p><label>اسم المنشأة</label><input id="cName" placeholder="مثال: شركة الأنوار للتجارة"><label>المدينة</label><select id="cCity"><option>الرياض</option><option>مكة</option><option>جدة</option><option>الدمام</option><option>المدينة</option></select><div class="row"><button class="btn" onclick="addClient()">إضافة العميل</button><button class="btn2" onclick="closeModal()">إلغاء</button></div></div></div>
 <footer>FatoraCheck - لوحة تشغيل مكاتب المحاسبة<br>أداة خاصة لفحص الفواتير وليست خدمة رسمية من هيئة الزكاة والضريبة والجمارك • 2026</footer>
 <script>
+let clients=[
+{id:'nour',name:'شركة النور للتجارة',city:'الرياض',last:'اليوم'},
+{id:'hadaf',name:'مؤسسة الهدف',city:'مكة',last:'—'},
+{id:'rawafid',name:'متجر روافد',city:'جدة',last:'أمس'},
+];
+let invoices=[
+{id:'INV-001',client:'nour',total:'115.00 ريال',ok:true,action:'لا يوجد إجراء',page:'invoice.html'},
+{id:'INV-002',client:'nour',total:'110.00 ريال',ok:false,action:'صحح الإجمالي إلى 115.00 ريال',page:'invoice-002.html'},
+{id:'INV-003',client:'nour',total:'115.00 ريال',ok:false,action:'أضف رقما ضريبيا يبدأ وينتهي بـ 3',page:'invoice-003.html'},
+{id:'INV-004',client:'nour',total:'230.00 ريال',ok:false,action:'صحح الإجمالي إلى 230.00 ريال بعد مراجعة الضريبة',page:'invoice.html'},
+{id:'INV-005',client:'nour',total:'115.00 ريال',ok:false,action:'صحح الرقم الضريبي ليبدأ بـ 3',page:'invoice.html'},
+{id:'INV-101',client:'rawafid',total:'115.00 ريال',ok:true,action:'لا يوجد إجراء',page:'invoice.html'},
+{id:'INV-102',client:'rawafid',total:'230.00 ريال',ok:true,action:'لا يوجد إجراء',page:'invoice.html'},
+{id:'INV-103',client:'rawafid',total:'57.50 ريال',ok:true,action:'لا يوجد إجراء',page:'invoice.html'},
+];
 function openModal(){document.getElementById('modal').classList.add('open');setTimeout(()=>document.getElementById('cName').focus(),50)}
 function closeModal(){document.getElementById('modal').classList.remove('open')}
-function addClient(){let n=document.getElementById('cName').value.trim();let c=document.getElementById('cCity').value;if(!n){alert('أدخل اسم المنشأة أولا');return}let tr=document.createElement('tr');tr.innerHTML='<td><b>'+n+'</b><br><span style="color:#64748B;font-size:12px">'+c+'</span></td><td>0</td><td>—</td><td>—</td><td><span class="badge">لم يبدأ</span></td>';document.getElementById('clients').appendChild(tr);let el=document.getElementById('cCount');el.textContent=parseInt(el.textContent)+1;document.getElementById('cName').value='';saveClients();closeModal()}
-function searchClients(){let q=document.getElementById('searchClient').value.trim();document.querySelectorAll('#clients tr').forEach(r=>{r.style.display=r.textContent.includes(q)?'':'none'})}
-function saveClients(){let arr=[];document.querySelectorAll('#clients tr').forEach(r=>{arr.push(r.innerHTML)});localStorage.setItem('fatoracheck_clients',JSON.stringify(arr))}
-function loadClients(){let raw=localStorage.getItem('fatoracheck_clients');if(!raw)return;let arr=JSON.parse(raw);let tb=document.getElementById('clients');tb.innerHTML='';arr.forEach(h=>{let tr=document.createElement('tr');tr.innerHTML=h;tb.appendChild(tr)});document.getElementById('cCount').textContent=arr.length}
-window.addEventListener('load',loadClients)
-function filterRows(){let cl=document.getElementById('fClient').value;let st=document.getElementById('fStatus').value;let dt=document.getElementById('fDate').value;document.querySelectorAll('#invoices tr').forEach(r=>{let ok=(cl==='all'||r.dataset.client===cl)&&(st==='all'||r.dataset.status===st)&&(dt==='all'||r.dataset.date===dt);r.style.display=ok?'':'none'})}
+function addClient(){let n=document.getElementById('cName').value.trim();let c=document.getElementById('cCity').value;if(!n){alert('أدخل اسم المنشأة أولا');return}clients.push({id:'c'+Date.now(),name:n,city:c,last:'الآن'});document.getElementById('cName').value='';closeModal();render()}
+function recheck(id){let inv=invoices.find(x=>x.id===id);if(!inv)return;inv.ok=true;inv.action='لا يوجد إجراء';render();alert('تمت إعادة فحص '+id+' - النتيجة الآن: مقبولة')}
+function render(){
+let q=(document.getElementById('searchClient').value||'').trim();
+let fC=document.getElementById('fClient').value;let fS=document.getElementById('fStatus').value;
+// تحديث قائمة العملاء في الفلتر
+let sel=document.getElementById('fClient');let cur=sel.value;sel.innerHTML='<option value="all">كل العملاء</option>'+clients.map(c=>'<option value="'+c.id+'">'+c.name+'</option>').join('');sel.value=cur;
+// إحصائيات من نفس المصدر
+let total=invoices.length;let accepted=invoices.filter(i=>i.ok).length;let rate=total?Math.round(accepted/total*100):0;
+document.getElementById('sClients').textContent=clients.length;
+document.getElementById('sInvoices').textContent=total;
+document.getElementById('sRate').textContent=rate+'%';
+let need=clients.filter(c=>{let inv=invoices.filter(i=>i.client===c.id);return inv.length>0 && inv.filter(i=>!i.ok).length>0}).length;
+document.getElementById('sNeed').textContent=need;
+// جدول العملاء
+document.getElementById('clients').innerHTML=clients.filter(c=>!q||c.name.includes(q)).map(c=>{
+let inv=invoices.filter(i=>i.client===c.id);let acc=inv.filter(i=>i.ok).length;let r=inv.length?Math.round(acc/inv.length*100)+'%':'—';
+let status=inv.length===0?'<span class="badge">لم يبدأ</span>':(inv.some(i=>!i.ok)?'<span class="badge warn">يحتاج مراجعة</span>':'<span class="badge ok">سليم</span>');
+return '<tr onclick="document.getElementById(\'fClient\').value=\''+c.id+'\';render()" style="cursor:pointer"><td><b>'+c.name+'</b><br><span style="color:#64748B;font-size:12px">'+c.city+'</span></td><td>'+inv.length+'</td><td>'+r+'</td><td>'+c.last+'</td><td>'+status+'</td></tr>'}).join('');
+// جدول الفواتير
+document.getElementById('invoices').innerHTML=invoices.filter(i=>{
+let c=clients.find(x=>x.id===i.client);return (fC==='all'||i.client===fC)&&(fS==='all'||(fS==='ok')===i.ok)}).map(i=>{
+let c=clients.find(x=>x.id===i.client);let badge=i.ok?'<span class="badge ok">مقبولة</span>':'<span class="badge no">مرفوضة</span>';
+return '<tr><td><a href="'+i.page+'">'+i.id+'</a></td><td>'+(c?c.name:'')+'</td><td>'+badge+'</td><td>'+i.action+'</td><td><button class="mini" onclick="location.href=\''+i.page+'\'">عرض التفاصيل</button><button class="mini" onclick="recheck(\''+i.id+'\')">إعادة فحص</button><button class="mini" onclick="location.href=\'report.html\'">PDF</button></td></tr>'}).join('');
+}
+render();
 </script>
 </body></html>
