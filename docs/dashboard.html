@@ -11,7 +11,7 @@ header b{font-size:20px}header span{font-size:11px;border:1px solid #0F172A;padd
 main{max-width:800px;margin:0 auto;padding:0 16px 32px}
 .stats{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin-bottom:16px}
 .stat{background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:16px;text-align:center}.stat b{font-size:22px;display:block}.stat span{font-size:12px;color:#64748B}
-.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:20px;margin-bottom:16px;box-shadow:0 4px 20px rgba(15,23,42,0.04)}
+.tableWrap{overflow-x:auto}.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:20px;margin-bottom:16px;box-shadow:0 4px 20px rgba(15,23,42,0.04)}
 .card h2{font-size:17px;margin:0 0 12px}
 table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:right;color:#64748B;font-size:12px;padding:10px 8px;border-bottom:1px solid #E2E8F0}td{padding:12px 8px;border-bottom:1px solid #F1F5F9;vertical-align:top}
 a{color:#0F172A;text-decoration:none;font-weight:600}
@@ -33,7 +33,7 @@ label{font-size:13px;font-weight:600;display:block;margin:12px 0 6px}input{width
 <div class="hero"><h1>لوحة الشريك</h1><p>جميع عملائك، جميع فواتيرهم، المقبولة والمرفوضة، مع سبب الرفض وطريقة التصحيح.</p><div style="margin-top:16px"><a class="btn" href="index.html">+ فحص فاتورة جديدة</a><button class="btn2" onclick="openModal()">+ إضافة عميل</button></div></div>
 <main>
 <div class="stats"><div class="stat"><b id="cCount">3</b><span>عملاء نشطون</span></div><div class="stat"><b>5</b><span>فواتير مفحوصة</span></div><div class="stat"><b>20%</b><span>نسبة القبول • آخر 30 يوما</span></div><div class="stat"><b>1</b><span>عميل يحتاج تدخلك</span></div></div>
-<div class="card"><h2>العملاء</h2>
+<div class="card"><div class="tableWrap"><h2>العملاء</h2><input id="searchClient" oninput="searchClients()" placeholder="ابحث باسم العميل..." style="width:100%;padding:11px;border:1px solid #CBD5E1;border-radius:8px;margin-bottom:12px;font-size:13px">
 <table><tr><th>العميل</th><th>الفواتير</th><th>نسبة القبول</th><th>آخر فحص</th><th>الحالة</th></tr><tbody id="clients">
 <tr><td><b>شركة النور للتجارة</b><br><span style="color:#64748B;font-size:12px">الرياض</span></td><td>5</td><td>20%</td><td>اليوم</td><td><span class="badge warn">يحتاج مراجعة</span></td></tr>
 <tr><td><b>مؤسسة الهدف</b><br><span style="color:#64748B;font-size:12px">مكة</span></td><td>0</td><td>—</td><td>—</td><td><span class="badge">لم يبدأ</span></td></tr>
@@ -57,7 +57,11 @@ label{font-size:13px;font-weight:600;display:block;margin:12px 0 6px}input{width
 <script>
 function openModal(){document.getElementById('modal').classList.add('open');setTimeout(()=>document.getElementById('cName').focus(),50)}
 function closeModal(){document.getElementById('modal').classList.remove('open')}
-function addClient(){let n=document.getElementById('cName').value.trim();let c=document.getElementById('cCity').value;if(!n){alert('أدخل اسم المنشأة أولا');return}let tr=document.createElement('tr');tr.innerHTML='<td><b>'+n+'</b><br><span style="color:#64748B;font-size:12px">'+c+'</span></td><td>0</td><td>—</td><td>—</td><td><span class="badge">لم يبدأ</span></td>';document.getElementById('clients').appendChild(tr);let el=document.getElementById('cCount');el.textContent=parseInt(el.textContent)+1;document.getElementById('cName').value='';closeModal()}
+function addClient(){let n=document.getElementById('cName').value.trim();let c=document.getElementById('cCity').value;if(!n){alert('أدخل اسم المنشأة أولا');return}let tr=document.createElement('tr');tr.innerHTML='<td><b>'+n+'</b><br><span style="color:#64748B;font-size:12px">'+c+'</span></td><td>0</td><td>—</td><td>—</td><td><span class="badge">لم يبدأ</span></td>';document.getElementById('clients').appendChild(tr);let el=document.getElementById('cCount');el.textContent=parseInt(el.textContent)+1;document.getElementById('cName').value='';saveClients();closeModal()}
+function searchClients(){let q=document.getElementById('searchClient').value.trim();document.querySelectorAll('#clients tr').forEach(r=>{r.style.display=r.textContent.includes(q)?'':'none'})}
+function saveClients(){let arr=[];document.querySelectorAll('#clients tr').forEach(r=>{arr.push(r.innerHTML)});localStorage.setItem('fatoracheck_clients',JSON.stringify(arr))}
+function loadClients(){let raw=localStorage.getItem('fatoracheck_clients');if(!raw)return;let arr=JSON.parse(raw);let tb=document.getElementById('clients');tb.innerHTML='';arr.forEach(h=>{let tr=document.createElement('tr');tr.innerHTML=h;tb.appendChild(tr)});document.getElementById('cCount').textContent=arr.length}
+window.addEventListener('load',loadClients)
 function filterRows(){let cl=document.getElementById('fClient').value;let st=document.getElementById('fStatus').value;let dt=document.getElementById('fDate').value;document.querySelectorAll('#invoices tr').forEach(r=>{let ok=(cl==='all'||r.dataset.client===cl)&&(st==='all'||r.dataset.status===st)&&(dt==='all'||r.dataset.date===dt);r.style.display=ok?'':'none'})}
 </script>
 </body></html>
