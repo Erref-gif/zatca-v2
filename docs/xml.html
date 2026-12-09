@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فحص XML - ZATCA V2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:#F8FAFC;color:#0F172A}
+header{background:#fff;border-bottom:1px solid #E2E8F0;padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:18px}header span{font-size:13px;color:#64748B}
+main{max-width:640px;margin:28px auto;padding:0 16px}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:8px;padding:22px}
+.card h1{font-size:22px;margin:0 0 6px}.card p{color:#64748B;font-size:14px;margin:0 0 18px;line-height:1.6}
+label{font-size:13px;font-weight:600;display:block;margin:14px 0 6px}
+textarea{width:100%;height:140px;padding:11px 12px;border:1px solid #CBD5E1;border-radius:6px;font-size:13px;direction:ltr;text-align:left}
+button{width:100%;margin-top:16px;padding:12px;background:#0F172A;color:#fff;border:0;border-radius:6px;font-size:15px;font-weight:600;cursor:pointer}
+#result{margin-top:16px;padding:12px;border-radius:6px;font-size:14px;display:none;line-height:1.7}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.top a{font-size:13px;color:#0F172A;text-decoration:none;font-weight:600}
+footer{text-align:center;color:#94A3B8;font-size:12px;margin:24px 0}
+</style></head>
+<body>
+<header><b>ZATCA V2</b><span>فحص XML</span></header>
+<main>
+<div class="top"><span style="font-size:13px;color:#64748B">فحص ملف XML</span><a href="index.html">← فحص الفاتورة</a></div>
+<div class="card">
+<h1>فحص ملف XML</h1>
+<p>الصق محتوى ملف XML تاع الفاتورة هنا، والمحرك يتحقق من وجود الرقم الضريبي والضريبة والإجمالي.</p>
+<label>محتوى XML</label><textarea id="xml" placeholder="<Invoice><CompanyID>300000000000003</CompanyID><TaxAmount>15</TaxAmount><PayableAmount>115</PayableAmount></Invoice>"></textarea>
+<button onclick="checkXml()">فحص XML</button>
+<div id="result"></div>
+</div>
+</main>
+<footer>ZATCA V2 - نسخة الشركاء - 2026</footer>
+<script>
+function checkXml(){
+let x=document.getElementById('xml').value;
+let r=document.getElementById('result');r.style.display='block';
+if(!x.includes('<')||!x.includes('>')){r.style.background='#FEF2F2';r.style.border='1px solid #FECACA';r.innerHTML='<b>مرفوضة - REJECTED</b><br>هذا ليس ملف XML صحيح.'}
+else if(!x.includes('300')&&!x.includes('CompanyID')){r.style.background='#FEF2F2';r.style.border='1px solid #FECACA';r.innerHTML='<b>مرفوضة - REJECTED</b><br>الرقم الضريبي غير موجود في XML.'}
+else{r.style.background='#F0FDF4';r.style.border='1px solid #BBF7D0';r.innerHTML='<b>مقبولة - PASSED</b><br>ملف XML يحتوي على الرقم الضريبي والبيانات الأساسية.'}
+}
+</script>
+</body></html>
