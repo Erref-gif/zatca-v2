@@ -1,13 +1,25 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { checkInvoice, SUPPORTED_COUNTRY } from '../lib/check-invoice.mjs';
+import { supabase } from '../lib/supabase';
 
 export default function LandingPage() {
   const [subtotal, setSubtotal] = useState('100');
   const [vatRate, setVatRate] = useState('15');
   const [total, setTotal] = useState('115');
   const [result, setResult] = useState<ReturnType<typeof checkInvoice> | null>(null);
+  const [sessionLoading, setSessionLoading] = useState(true);
+  const [hasSession, setHasSession] = useState(false);
+
+  useEffect(() => {
+    async function checkAuth() {
+      const { data: { session } } = await supabase.auth.getSession();
+      setHasSession(Boolean(session));
+      setSessionLoading(false);
+    }
+    checkAuth();
+  }, []);
 
   function handleCheck() {
     setResult(checkInvoice(
@@ -20,7 +32,11 @@ export default function LandingPage() {
 
   function handleProtectedAction(e: React.MouseEvent) {
     e.preventDefault();
-    window.location.href = '/signup';
+    if (hasSession) {
+      window.location.href = '/dashboard';
+    } else {
+      window.location.href = '/signup';
+    }
   }
 
   return (
@@ -28,12 +44,22 @@ export default function LandingPage() {
       <header style={{ background: 'var(--color-surface)', borderBottom: '1px solid var(--color-border)', padding: '16px 32px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, zIndex: 10 }}>
         <b style={{ fontSize: '20px', color: 'var(--color-primary)' }}>FatoraCheck</b>
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-          <a href="/login" style={{ padding: '8px 16px', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-primary)', textDecoration: 'none', fontWeight: '600', fontSize: '13px' }}>
-            تسجيل الدخول
-          </a>
-          <a href="/signup" style={{ padding: '8px 16px', borderRadius: '6px', border: 'none', background: 'var(--color-primary)', color: '#ffffff', textDecoration: 'none', fontWeight: '600', fontSize: '13px' }}>
-            ابدأ تجربتك المجانية لمدة 7 أيام
-          </a>
+          {sessionLoading ? (
+            <span style={{ fontSize: '13px', color: 'var(--color-muted)' }}>جاري التحقق...</span>
+          ) : hasSession ? (
+            <a href="/dashboard" style={{ padding: '8px 16px', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'var(--color-primary)', color: '#ffffff', textDecoration: 'none', fontWeight: '600', fontSize: '13px' }}>
+              لوحة الشريك
+            </a>
+          ) : (
+            <>
+              <a href="/login" style={{ padding: '8px 16px', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-primary)', textDecoration: 'none', fontWeight: '600', fontSize: '13px' }}>
+                تسجيل الدخول
+              </a>
+              <a href="/signup" style={{ padding: '8px 16px', borderRadius: '6px', border: 'none', background: 'var(--color-primary)', color: '#ffffff', textDecoration: 'none', fontWeight: '600', fontSize: '13px' }}>
+                ابدأ تجربتك المجانية لمدة 7 أيام
+              </a>
+            </>
+          )}
         </div>
       </header>
 
@@ -49,12 +75,20 @@ export default function LandingPage() {
             لوحة تشغيل لمكاتب المحاسبة. تراقب فواتير جميع عملائك، وتوضح سبب الرفض وطريقة التصحيح، قبل أن يتحول الخطأ إلى غرامة.
           </p>
           <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <a href="/signup" className="btn" style={{ textDecoration: 'none', padding: '12px 24px', background: 'var(--color-primary)', color: '#ffffff', borderRadius: '8px', fontWeight: '700', fontSize: '14px' }}>
-              ابدأ تجربتك المجانية لمدة 7 أيام
-            </a>
-            <a href="/login" className="btn2" style={{ textDecoration: 'none', padding: '12px 24px', background: 'var(--color-surface)', color: 'var(--color-primary)', border: '1px solid var(--color-border)', borderRadius: '8px', fontWeight: '700', fontSize: '14px' }}>
-              تسجيل الدخول
-            </a>
+            {hasSession ? (
+              <a href="/dashboard" className="btn" style={{ textDecoration: 'none', padding: '12px 24px', background: 'var(--color-primary)', color: '#ffffff', borderRadius: '8px', fontWeight: '700', fontSize: '14px' }}>
+                الذهاب إلى لوحة الشريك
+              </a>
+            ) : (
+              <>
+                <a href="/signup" className="btn" style={{ textDecoration: 'none', padding: '12px 24px', background: 'var(--color-primary)', color: '#ffffff', borderRadius: '8px', fontWeight: '700', fontSize: '14px' }}>
+                  ابدأ تجربتك المجانية لمدة 7 أيام
+                </a>
+                <a href="/login" className="btn2" style={{ textDecoration: 'none', padding: '12px 24px', background: 'var(--color-surface)', color: 'var(--color-primary)', border: '1px solid var(--color-border)', borderRadius: '8px', fontWeight: '700', fontSize: '14px' }}>
+                  تسجيل الدخول
+                </a>
+              </>
+            )}
           </div>
         </div>
 
@@ -90,10 +124,10 @@ export default function LandingPage() {
 
           <div style={{ display: 'flex', gap: '10px', marginTop: '20px' }}>
             <button type="button" onClick={handleProtectedAction} className="btn2" style={{ flex: 1, padding: '10px', background: 'var(--color-surface)', color: 'var(--color-primary)', border: '1px solid var(--color-border)', borderRadius: '8px', fontWeight: '600', cursor: 'pointer' }}>
-              حفظ التقرير (يتطلب تسجيل حساب)
+              {hasSession ? 'الذهاب للوحة التحكم' : 'حفظ التقرير (يتطلب تسجيل حساب)'}
             </button>
             <button type="button" onClick={handleProtectedAction} className="btn2" style={{ flex: 1, padding: '10px', background: 'var(--color-surface)', color: 'var(--color-primary)', border: '1px solid var(--color-border)', borderRadius: '8px', fontWeight: '600', cursor: 'pointer' }}>
-              إضافة عميل (يتطلب تسجيل حساب)
+              {hasSession ? 'إدارة العملاء' : 'إضافة عميل (يتطلب تسجيل حساب)'}
             </button>
           </div>
         </section>

@@ -112,8 +112,11 @@ export default function QrCheckPage() {
           <span>فحص رمز QR</span>
         </div>
         <section className="card detail-card">
-          <h1>فحص رمز QR ومعايير الزكاة (BR-KSA-09)</h1>
+          <h1>قراءة رمز QR — بدون تحقق ZATCA</h1>
           <p>في الفواتير الحقيقية، رمز QR يحتوي على اسم البائع، الرقم الضريبي، التاريخ، الإجمالي، والضريبة. الصق محتوى QR هنا للتحقق.</p>
+          <div role="note" style={{ padding: '12px 14px', marginBottom: '18px', background: 'var(--color-warning-surface)', border: '1px solid var(--color-warning)', borderRadius: '8px', color: 'var(--color-text)', fontSize: '13px', lineHeight: 1.8 }}>
+            <b>تنبيه:</b> قراءة QR هنا أداة مساعدة أولية فقط. التحقق من امتثال ZATCA والتوقيع الرقمي غير مفعّل، والنتيجة ليست اعتمادًا حكوميًا.
+          </div>
 
           <div style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap' }}>
             {!cameraActive ? (
@@ -164,7 +167,7 @@ export default function QrCheckPage() {
           {result && (
             <div className={`result-panel ${result.status === 'passed' ? 'success' : 'error'}`} role="status" style={{ marginTop: '12px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <b>{result.status === 'passed' ? 'مقبولة - PASSED' : 'مرفوضة - REJECTED'}</b>
+                <b>{result.status === 'passed' ? 'قراءة أولية — ليست اعتمادًا' : 'لم تكتمل القراءة'}</b>
                 {result.ruleCode && <span style={{ fontFamily: 'monospace', background: 'rgba(0,0,0,0.1)', padding: '2px 6px', borderRadius: '4px', fontSize: '12px' }}>{result.ruleCode}</span>}
               </div>
               <p>{result.message}</p>

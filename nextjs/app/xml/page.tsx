@@ -11,6 +11,7 @@ type BatchResult = {
 };
 
 export default function XmlCheckPage() {
+  const XML_ENABLED = false;
   const [xmlContent, setXmlContent] = useState('');
   const [result, setResult] = useState<{ status: 'passed' | 'rejected'; ruleCode?: string; message: string } | null>(null);
   const [batchResults, setBatchResults] = useState<BatchResult[]>([]);
@@ -70,45 +71,65 @@ export default function XmlCheckPage() {
           <span>فحص ملفات XML الجماعي</span>
         </div>
         <section className="card detail-card">
-          <h1>فحص ملفات XML (فحص جماعي ومعايير ZATCA)</h1>
-          <p>اسحب وأفلت عدة ملفات XML هنا، أو انقر لاختيارها للفحص الفوري مع عرض أكواد القواعد (مثل BR-KSA-05 و BR-KSA-08).</p>
+          <h1>فحص ملفات XML (غير مفعّل بعد)</h1>
+          <p>واجهة XML محفوظة للتطوير القادم، لكن محرك التحقق من XML غير مفعّل في هذه المرحلة. لا يتم رفع أي ملف، ولا تُعرض نتيجة XML.</p>
 
           <div
-            onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+            role="note"
+            style={{
+              padding: '12px 14px',
+              marginBottom: '18px',
+              background: 'var(--color-warning-surface)',
+              border: '1px solid var(--color-warning)',
+              borderRadius: '8px',
+              color: 'var(--color-text)',
+              fontSize: '13px',
+              lineHeight: 1.8,
+            }}
+          >
+            <b>فحص XML غير مفعّل.</b> لا يعتمد النظام على البحث النصي داخل الملف كأنه تحقق حقيقي،
+            ولا تُحفظ ملفات XML في هذه المرحلة. استخدم شاشة <a href="/check">الفحص الحسابي الأولي</a> للفواتير المدخلة يدويًا.
+          </div>
+
+          <div
+            onDragOver={(e) => { if (XML_ENABLED) { e.preventDefault(); setIsDragging(true); } }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={(e) => {
               e.preventDefault();
               setIsDragging(false);
-              if (e.dataTransfer.files) {
+              if (XML_ENABLED && e.dataTransfer.files) {
                 handleFiles(e.dataTransfer.files);
               }
             }}
+            aria-disabled="true"
             style={{
               border: `2px dashed ${isDragging ? 'var(--color-primary)' : 'var(--color-border)'}`,
               borderRadius: '8px',
               padding: '28px',
               textAlign: 'center',
               background: isDragging ? 'var(--color-page)' : 'var(--color-surface)',
-              cursor: 'pointer',
+              cursor: 'not-allowed',
+              opacity: 0.65,
               marginBottom: '16px',
             }}
           >
-            <p style={{ margin: '0 0 10px', fontWeight: 600, color: 'var(--color-primary)' }}>
-              اسحب وأفلت ملفات XML هنا
+            <p style={{ margin: '0 0 10px', fontWeight: 600, color: 'var(--color-muted)' }}>
+              رفع ملفات XML غير مفعّل بعد
             </p>
             <input
               type="file"
               multiple
               accept=".xml,text/xml"
+              disabled
               onChange={(e) => {
-                if (e.target.files) handleFiles(e.target.files);
+                if (XML_ENABLED && e.target.files) handleFiles(e.target.files);
               }}
               style={{ display: 'none' }}
               id="fileInput"
             />
-            <label htmlFor="fileInput" className="btn" style={{ display: 'inline-block', cursor: 'pointer', margin: 0 }}>
-              اختر ملفات XML
-            </label>
+            <span className="btn2" style={{ display: 'inline-block', cursor: 'not-allowed', margin: 0, opacity: 0.7 }}>
+              غير متاح حاليًا
+            </span>
           </div>
 
           {batchResults.length > 0 && (
@@ -145,21 +166,22 @@ export default function XmlCheckPage() {
 
           <hr style={{ margin: '24px 0', borderColor: 'var(--color-border)' }} />
 
-          <h2>فحص نص XML فردي مع الإصلاح التلقائي</h2>
+          <h2>فحص نص XML فردي (غير مفعّل)</h2>
           <label htmlFor="xml">محتوى XML</label>
           <textarea
             id="xml"
             value={xmlContent}
             onChange={(e) => setXmlContent(e.target.value)}
-            placeholder="<Invoice><CompanyID>300000000000003</CompanyID><TaxAmount>15</TaxAmount><PayableAmount>115</PayableAmount></Invoice>"
-            style={{ width: '100%', height: '120px', padding: '11px 12px', border: '1px solid var(--color-border)', borderRadius: '6px', fontSize: '13px', direction: 'ltr', textAlign: 'left', background: 'var(--color-surface)', color: 'var(--color-text)' }}
+            disabled
+            placeholder="فحص XML غير مفعّل في هذه المرحلة"
+            style={{ width: '100%', height: '120px', padding: '11px 12px', border: '1px solid var(--color-border)', borderRadius: '6px', fontSize: '13px', direction: 'ltr', textAlign: 'left', background: 'var(--color-page)', color: 'var(--color-muted)', opacity: 0.75 }}
           />
           <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
-            <button type="button" onClick={checkXml} style={{ flex: 1, margin: 0 }}>
-              فحص XML الفردي
+            <button type="button" disabled style={{ flex: 1, margin: 0 }}>
+              فحص XML غير متاح
             </button>
-            <button type="button" onClick={autoFixXml} className="button-success" style={{ flex: 1, margin: 0 }}>
-              إصلاح تلقائي (Auto-Fix)
+            <button type="button" disabled className="button-success" style={{ flex: 1, margin: 0 }}>
+              الإصلاح التلقائي غير متاح
             </button>
           </div>
           {result && (

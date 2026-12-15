@@ -3,7 +3,18 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
-import { verifyPartnerLogin } from '../../lib/dashboard-model.mjs';
+import { ensureWorkspace } from '../../lib/onboarding.mjs';
+
+function mapLoginError(message: string) {
+  const normalized = (message || '').toLowerCase();
+  if (normalized.includes('email not confirmed') || normalized.includes('not confirmed')) {
+    return 'يجب تأكيد بريدك الإلكتروني أولًا. افتح رابط التأكيد في بريدك ثم سجّل الدخول.';
+  }
+  if (normalized.includes('rate limit') || normalized.includes('too many')) {
+    return 'تمت محاولات كثيرة خلال وقت قصير. انتظر قليلًا ثم أعد المحاولة.';
+  }
+  return 'البريد الإلكتروني أو كلمة السر غير صحيحة.';
+}
 
 export default function LoginPage() {
   const [mounted, setMounted] = useState(false);
@@ -12,6 +23,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [forgotMode, setForgotMode] = useState(false);
+  const [busy, setBusy] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -29,33 +41,41 @@ export default function LoginPage() {
 
     const cleanEmail = email.trim().toLowerCase();
 
-    if (isSupabaseConfigured()) {
-      const { error: authError } = await supabase.auth.signInWithPassword({
+    if (!isSupabaseConfigured()) {
+      setError('خدمة تسجيل الدخول غير مهيأة حاليًا. تواصل مع مسؤول النظام.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
         email: cleanEmail,
         password,
       });
 
       if (authError) {
-        setError('البريد الإلكتروني أو كلمة السر غير صحيحة');
+        setError(mapLoginError(authError.message));
         return;
       }
 
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      const { data } = await supabase.auth.getSession();
-      if (data.session) {
-        console.log('session ok', data.session.user.email);
-        router.push('/dashboard');
+      const user = authData.user || authData.session?.user;
+      if (!user) {
+        setError('تعذر بدء الجلسة. أعد المحاولة.');
         return;
       }
-    }
 
-    const res = verifyPartnerLogin(email, password);
-    if (!res.success) {
-      setError(res.error || 'البريد الإلكتروني أو كلمة السر غير صحيحة');
-      return;
-    }
+      // Safety net: a user who signed up while email confirmation was enabled
+      // gets the workspace created on the first authenticated login.
+      const bootstrap = await ensureWorkspace(supabase, user);
+      if (!bootstrap.ok) {
+        setError(bootstrap.message);
+        return;
+      }
 
-    router.push('/dashboard');
+      router.replace('/dashboard');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleForgotPassword(e: React.FormEvent) {
@@ -166,9 +186,10 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              style={{ width: '100%', padding: '12px', borderRadius: '6px', border: 'none', background: 'var(--color-primary)', color: '#ffffff', fontWeight: '600', fontSize: '14px', cursor: 'pointer', marginTop: '8px' }}
+              disabled={busy}
+              style={{ width: '100%', padding: '12px', borderRadius: '6px', border: 'none', background: 'var(--color-primary)', color: '#ffffff', fontWeight: '600', fontSize: '14px', cursor: busy ? 'wait' : 'pointer', marginTop: '8px', opacity: busy ? 0.75 : 1 }}
             >
-              تسجيل الدخول
+              {busy ? 'جاري تسجيل الدخول وتجهيز مساحة المكتب...' : 'تسجيل الدخول'}
             </button>
           </form>
         ) : (

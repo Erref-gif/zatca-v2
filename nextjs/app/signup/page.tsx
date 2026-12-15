@@ -3,7 +3,21 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
-import { registerPartner } from '../../lib/dashboard-model.mjs';
+import { ensureWorkspace } from '../../lib/onboarding.mjs';
+
+function mapSignupError(message: string) {
+  const normalized = (message || '').toLowerCase();
+  if (normalized.includes('already registered') || normalized.includes('already been registered')) {
+    return 'هذا البريد مسجل مسبقًا. سجّل الدخول أو استخدم استعادة كلمة السر.';
+  }
+  if (normalized.includes('rate limit') || normalized.includes('too many')) {
+    return 'تمت محاولات كثيرة خلال وقت قصير. انتظر قليلًا ثم أعد المحاولة.';
+  }
+  if (normalized.includes('password')) {
+    return 'كلمة السر لا تحقق المتطلبات. استخدم 8 أحرف على الأقل.';
+  }
+  return 'تعذر إنشاء الحساب. تحقق من البيانات وأعد المحاولة.';
+}
 
 export default function SignupPage() {
   const [name, setName] = useState('');
@@ -12,12 +26,15 @@ export default function SignupPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [needsBootstrapRetry, setNeedsBootstrapRetry] = useState(false);
   const router = useRouter();
 
   async function handleSignup(e: React.FormEvent) {
     e.preventDefault();
     setError('');
     setSuccessMessage('');
+    setNeedsBootstrapRetry(false);
 
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail.includes('@') || trimmedEmail.length < 5) {
@@ -35,8 +52,19 @@ export default function SignupPage() {
       return;
     }
 
-    if (isSupabaseConfigured()) {
-      const { error: signUpError } = await supabase.auth.signUp({
+    if (!name.trim()) {
+      setError('أدخل اسم مكتب المحاسبة ليكون اسم مساحة العمل.');
+      return;
+    }
+
+    if (!isSupabaseConfigured()) {
+      setError('خدمة إنشاء الحساب غير مهيأة حاليًا. تواصل مع مسؤول النظام.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const { data, error: signUpError } = await supabase.auth.signUp({
         email: trimmedEmail,
         password,
         options: {
@@ -46,31 +74,66 @@ export default function SignupPage() {
       });
 
       if (signUpError) {
-        if (signUpError.message.includes('already registered')) {
-          setError('هذا الحساب موجود أصلا، سجل دخول');
-        } else {
-          setError(signUpError.message);
-        }
+        setError(mapSignupError(signUpError.message));
         return;
       }
 
-      setSuccessMessage('تم إنشاء الحساب بنجاح! تم إرسال إيمايل تأكيد إلى بريدك. تحقق من بريدك لتفعيل الحساب.');
-      setTimeout(() => {
-        router.push('/login');
-      }, 4000);
-      return;
-    }
+      if (!data.user) {
+        setError('تعذر إنشاء الحساب. أعد المحاولة.');
+        return;
+      }
 
-    const res = registerPartner({ name, email: trimmedEmail, password });
-    if (!res.success) {
-      setError(res.error || 'هذا الحساب موجود أصلا، سجل دخول');
-      return;
-    }
+      // Supabase returns an existing user with an empty identities array to
+      // avoid leaking which emails are registered.
+      if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        setError('هذا البريد مسجل مسبقًا. سجّل الدخول أو استخدم استعادة كلمة السر.');
+        return;
+      }
 
-    setSuccessMessage('تم إنشاء الحساب بنجاح. جاري التوجيه لتسجيل الدخول...');
-    setTimeout(() => {
-      router.push('/login');
-    }, 2000);
+      // Email confirmation is enabled: there is no authenticated session yet,
+      // so the SECURITY DEFINER bootstrap cannot run. Be explicit about that.
+      if (!data.session) {
+        setSuccessMessage('تم إنشاء الحساب. يجب تأكيد بريدك الإلكتروني أولًا. بعد التأكيد، سجّل الدخول وستُجهّز مساحة المكتب تلقائيًا. لم تُنشأ مساحة المكتب بعد.');
+        return;
+      }
+
+      const bootstrap = await ensureWorkspace(supabase, data.user);
+      if (!bootstrap.ok) {
+        setError(`${bootstrap.message} حسابك أُنشئ، لكن مساحة المكتب لم تُجهّز بعد.`);
+        setNeedsBootstrapRetry(true);
+        return;
+      }
+
+      setSuccessMessage('تم إنشاء مساحة المكتب بنجاح. جاري نقلك إلى لوحة الشريك...');
+      router.replace('/dashboard');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleBootstrapRetry() {
+    setError('');
+    setSuccessMessage('');
+    setBusy(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        setNeedsBootstrapRetry(false);
+        setError('انتهت الجلسة. سجّل الدخول ليكتمل تجهيز مساحة المكتب.');
+        return;
+      }
+
+      const bootstrap = await ensureWorkspace(supabase, session.user);
+      if (!bootstrap.ok) {
+        setError(bootstrap.message);
+        return;
+      }
+
+      setNeedsBootstrapRetry(false);
+      router.replace('/dashboard');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -88,12 +151,22 @@ export default function SignupPage() {
         )}
 
         {error && (
-          <div style={{ padding: '12px', marginBottom: '16px', background: 'var(--color-error-surface)', border: '1px solid var(--color-error)', borderRadius: '6px', color: 'var(--color-error)', fontSize: '14px' }}>
+          <div style={{ padding: '12px', marginBottom: '16px', background: 'var(--color-error-surface)', border: '1px solid var(--color-error)', borderRadius: '6px', color: 'var(--color-error)', fontSize: '14px', lineHeight: '1.6' }}>
             {error}
-            {error.includes('هذا الحساب موجود أصلا') && (
+            {error.includes('مسجل مسبقًا') && (
               <div style={{ marginTop: '8px' }}>
                 <a href="/login" style={{ color: 'var(--color-primary)', textDecoration: 'underline', fontWeight: '700' }}>سجل دخول</a>
               </div>
+            )}
+            {needsBootstrapRetry && (
+              <button
+                type="button"
+                onClick={handleBootstrapRetry}
+                disabled={busy}
+                style={{ display: 'block', marginTop: '10px', padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--color-primary)', background: 'var(--color-surface)', color: 'var(--color-primary)', fontWeight: '700', fontSize: '13px', cursor: busy ? 'wait' : 'pointer' }}
+              >
+                {busy ? 'جاري إعادة المحاولة...' : 'إعادة محاولة تجهيز مساحة المكتب'}
+              </button>
             )}
           </div>
         )}
@@ -101,6 +174,11 @@ export default function SignupPage() {
         {successMessage && (
           <div style={{ padding: '12px', marginBottom: '16px', background: 'var(--color-success-surface)', border: '1px solid var(--color-success)', borderRadius: '6px', color: 'var(--color-success)', fontSize: '14px', lineHeight: '1.6' }}>
             {successMessage}
+            {successMessage.includes('تأكيد بريدك') && (
+              <div style={{ marginTop: '8px' }}>
+                <a href="/login" style={{ color: 'var(--color-primary)', textDecoration: 'underline', fontWeight: '700' }}>الانتقال إلى تسجيل الدخول</a>
+              </div>
+            )}
           </div>
         )}
 
@@ -167,9 +245,10 @@ export default function SignupPage() {
 
           <button
             type="submit"
-            style={{ width: '100%', padding: '12px', borderRadius: '6px', border: 'none', background: 'var(--color-primary)', color: '#ffffff', fontWeight: '600', fontSize: '14px', cursor: 'pointer', marginTop: '8px' }}
+            disabled={busy}
+            style={{ width: '100%', padding: '12px', borderRadius: '6px', border: 'none', background: 'var(--color-primary)', color: '#ffffff', fontWeight: '600', fontSize: '14px', cursor: busy ? 'wait' : 'pointer', marginTop: '8px', opacity: busy ? 0.75 : 1 }}
           >
-            إنشاء الحساب
+            {busy ? 'جاري إنشاء الحساب ومساحة المكتب...' : 'إنشاء الحساب'}
           </button>
         </form>
 

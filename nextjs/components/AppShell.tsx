@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 
 const navigation = [
   { label: 'لوحة الشريك', href: '/dashboard' },
-  { label: 'فحص فاتورة', href: '/' },
+  { label: 'فحص فاتورة', href: '/check' },
   { label: 'رابط رفع العملاء', href: '/client-upload' },
   { label: 'المطابقة المزدوجة', href: '/double-check' },
   { label: 'ملف الشريك', href: '/partner' },
@@ -43,7 +43,18 @@ export default function AppShell({
     let mounted = true;
 
     async function verifySession() {
-      const { data: { session } } = await supabase.auth.getSession();
+      // Small initial delay to allow Supabase client to hydrate session from localStorage during navigation
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      if (!mounted) return;
+
+      let { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        await new Promise((resolve) => setTimeout(resolve, 180));
+        if (!mounted) return;
+        const retryResult = await supabase.auth.getSession();
+        session = retryResult.data.session;
+      }
+
       if (!mounted) return;
       if (session) {
         setLoading(false);
@@ -57,11 +68,11 @@ export default function AppShell({
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
-      if (session) {
-        setLoading(false);
-      } else if (event === 'SIGNED_OUT' || !session) {
+      if (event === 'SIGNED_OUT') {
         setLoading(false);
         router.push('/login');
+      } else if (session) {
+        setLoading(false);
       }
     });
 
@@ -77,7 +88,11 @@ export default function AppShell({
   }
 
   if (loading) {
-    return null;
+    return (
+      <div style={{ padding: '60px', textAlign: 'center', color: 'var(--color-muted)', fontFamily: 'Inter, system-ui, sans-serif' }}>
+        جاري التحقق من جلسة المصادقة...
+      </div>
+    );
   }
 
   return (

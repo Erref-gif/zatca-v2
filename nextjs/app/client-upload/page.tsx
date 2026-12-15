@@ -1,19 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import AppShell from '../../components/AppShell';
 import { checkInvoice, SUPPORTED_COUNTRY } from '../../lib/check-invoice.mjs';
-import { getStoredClients, getStoredInvoices, addStoredInvoice, isAuthenticated } from '../../lib/dashboard-model.mjs';
+import { getStoredClients, getStoredInvoices, addStoredInvoice } from '../../lib/dashboard-model.mjs';
 
 export default function ClientUploadPage() {
-  const router = useRouter();
-  useEffect(() => {
-    if (!isAuthenticated()) {
-      router.push('/login');
-    }
-  }, [router]);
-
   const clients = getStoredClients();
   const [invoiceId, setInvoiceId] = useState('INV-1004');
   const [clientId, setClientId] = useState(clients[0]?.id || 'nour');

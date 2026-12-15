@@ -1,17 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import AppShell from '../../components/AppShell';
-import { isAuthenticated } from '../../lib/dashboard-model.mjs';
 
 export default function DoubleCheckPage() {
-  const router = useRouter();
-  useEffect(() => {
-    if (!isAuthenticated()) {
-      router.push('/login');
-    }
-  }, [router]);
   const [qrInput, setQrInput] = useState('VAT: 300000000000003 | Total: 115.00 | VAT Amount: 14.00');
   const [xmlInput, setXmlInput] = useState('<Invoice><CompanyID>300000000000003</CompanyID><TaxAmount>15.00</TaxAmount><PayableAmount>115.00</PayableAmount></Invoice>');
   const [result, setResult] = useState<{ status: 'passed' | 'rejected'; ruleCode?: string; message: string } | null>(null);
@@ -71,8 +63,11 @@ export default function DoubleCheckPage() {
           <span>المطابقة المزدوجة (QR TLV vs XML)</span>
         </div>
         <section className="card detail-card">
-          <h1>المطابقة المزدوجة بين QR و XML</h1>
-          <p>تحقق من تطابق بيانات رمز الاستجابة السريعة (QR) مع ملف الفاتورة الرقمية (XML) حقيقتها (الرقم الضريبي، مبلغ الضريبة، الإجمالي).</p>
+          <h1>المطابقة المزدوجة بين QR و XML (غير مفعّلة)</h1>
+          <p>هذه الشاشة غير مفعّلة في المرحلة الحالية. لا يتم فحص XML أو QR، ولا تُعرض نتيجة مطابقة حقيقية.</p>
+          <div role="note" style={{ padding: '12px 14px', marginBottom: '18px', background: 'var(--color-warning-surface)', border: '1px solid var(--color-warning)', borderRadius: '8px', color: 'var(--color-text)', fontSize: '13px', lineHeight: 1.8 }}>
+            <b>المطابقة بين QR و XML غير مفعّلة.</b> استخدم <a href="/check">الفحص الحسابي الأولي</a> للبيانات المدخلة يدويًا.
+          </div>
 
           <label htmlFor="qrData">محتوى QR (TLV)</label>
           <textarea
@@ -90,8 +85,8 @@ export default function DoubleCheckPage() {
             style={{ width: '100%', height: '110px', padding: '11px 12px', border: '1px solid var(--color-border)', borderRadius: '6px', fontSize: '13px', direction: 'ltr', textAlign: 'left', background: 'var(--color-surface)', color: 'var(--color-text)', marginBottom: '16px' }}
           />
 
-          <button type="button" onClick={handleDoubleCheck} style={{ marginTop: 10 }}>
-            إجراء المطابقة المزدوجة الحقيقية
+          <button type="button" disabled style={{ marginTop: 10 }}>
+            المطابقة غير مفعّلة حاليًا
           </button>
 
           {result && (
