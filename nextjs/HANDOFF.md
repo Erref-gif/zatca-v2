@@ -141,3 +141,23 @@
 - عدّادات Staging بعد النجاح: `xml_check_runs=6`، `invoice_files=1`، `invoices=5`، `invoice_checks=24`، `reports=1`، وكائنات `invoice-xml-private=1`.
 - الاختبارات المحلية: `npm test` = 127/127 ناجحة.
 - بيانات اختبار Staging بقيت كما هي دون حذف، ولم يُنفّذ `git add/commit/push`.
+
+## اختبارات سلبية حية وإصلاح P1-B-FIX-02 على Staging — 2026-12-16
+- جميع الاختبارات نُفّذت على `fatoracheck-staging` فقط، ولم يُلمس Production.
+- تكرار `valid-standard.xml`: مُنع أولًا بإعادة استخدام run المكتمل، ثم عند بدء فحص جديد رُفض بـ `ACTIVE_OBJECT_EXISTS` دون إنشاء فاتورة مكررة. run التكرار الأول بقي `received` تاريخيًا وكشف ملاحظة إغلاق run.
+- `malformed.xml`: النتيجة `completed` / `invalid_file`، وأُضيف ملف و5 فحوص كدليل، دون فاتورة أو تقرير.
+- `usd-currency.xml`: النتيجة `completed` / `unsupported` بسبب `CURRENCY`، وأُضيف ملف و9 فحوص، دون فاتورة أو تقرير.
+- `credit-note.xml`: النتيجة `completed` / `unsupported` بسبب `DOCUMENT_TYPE`، وأُضيف ملف و6 فحوص، دون فاتورة أو تقرير.
+- ملف 6MB: رُفض في الواجهة قبل إنشاء run أو الرفع، لأن الحد 5MB.
+- اختبارا viewer والمؤسسة الأخرى تأجلا لأن بيانات حساب viewer لم تكن متاحة؛ لم يُنشأ حساب جديد.
+- إصلاح `P1-B-FIX-02`:
+  - Edge يغلق run التكرار إلى `failed` مع `error_code=ACTIVE_OBJECT_EXISTS` في فرعي `activeRow` و`objectExists`.
+  - رد `ACTIVE_OBJECT_EXISTS` يرجع `invoice_id` و`file_id` و`run_status`.
+  - الواجهة تعرض رابط فتح الفاتورة المحفوظة عند وجود `invoice_id`، وتمنع زر فحص جديد لهذا الكود.
+  - رسالة التكرار دون فاتورة توضح أنه لم تُنشأ فاتورة.
+  - رسالتا XML غير الصالح بنيويًا وتعذر التحليل أصبحتا عربيتين ثابتتين دون سبب مكتبة إنجليزي.
+- التحقق المحلي: `npm test` = 131/131، و`npm run build` ناجح 21/21 صفحة.
+- نُشرت `upload-xml` على staging فقط وأصبحت version 5 مع `verify_jwt=true`.
+- إعادة اختبار التكرار حيًا: ظهر رابط الفاتورة، وفُتح `INV-STANDARD-001` للعميل nouri بإجمالي SAR 115، وسُجّل run جديد `failed` / `ACTIVE_OBJECT_EXISTS`.
+- العدادات بعد إعادة الاختبار: `xml_check_runs=11`، `invoice_files=4`، `invoices=5`، `invoice_checks=44`، `reports=1`، وStorage objects=4.
+- رسالة `malformed` العربية مثبتة باختبار وحدة، ولم تُعَد حيًا بملف جديد في هذه الجولة.

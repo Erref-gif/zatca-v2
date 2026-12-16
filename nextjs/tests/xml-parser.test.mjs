@@ -173,6 +173,14 @@ test('malformed XML is an invalid file, not a rejected invoice', () => {
   const result = checkFixture('malformed.xml');
   assert.equal(result.status, 'invalid_file');
   assert.ok(failedCodes(result).some((code) => code === 'XML_WELL_FORMED'));
+  const wellFormedCheck = result.checks.find((check) => check.code === 'XML_WELL_FORMED');
+  assert.ok(wellFormedCheck);
+  assert.equal(wellFormedCheck.status, 'failed');
+  assert.equal(
+    wellFormedCheck.message,
+    'XML غير صالح بنيويًا. راجع إغلاق الوسوم وترتيبها ثم أعد المحاولة.',
+  );
+  assert.doesNotMatch(wellFormedCheck.message, /Invalid|found/);
   assert.equal(result.extracted, null);
 });
 

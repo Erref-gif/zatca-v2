@@ -126,6 +126,7 @@ function CheckContent() {
   const [xmlChecks, setXmlChecks] = useState<XmlCheckRow[]>([]);
   const [xmlRetry, setXmlRetry] = useState<XmlRetryState | null>(null);
   const [xmlNewRunAllowed, setXmlNewRunAllowed] = useState(false);
+  const [xmlDuplicateInvoiceId, setXmlDuplicateInvoiceId] = useState<string | null>(null);
   const xmlBusyRef = useRef(false);
 
   const canWrite = hasWriteRole(role);
@@ -320,6 +321,7 @@ function CheckContent() {
     setXmlChecks([]);
     setXmlRetry(null);
     setXmlNewRunAllowed(false);
+    setXmlDuplicateInvoiceId(null);
     setXmlDragging(false);
   }
 
@@ -330,6 +332,7 @@ function CheckContent() {
     setXmlChecks([]);
     setXmlRetry(null);
     setXmlNewRunAllowed(false);
+    setXmlDuplicateInvoiceId(null);
     if (!file) return;
 
     const validation = validateXmlUpload(file);
@@ -382,6 +385,7 @@ function CheckContent() {
   }
 
   async function uploadXmlRun(runId: string, file: File, clientName: string, sha256: string) {
+    setXmlDuplicateInvoiceId(null);
     const form = new FormData();
     form.append('run_id', runId);
     form.append('file', xmlFileForUpload(file));
@@ -390,8 +394,16 @@ function CheckContent() {
 
     if (error) {
       const { code, payload } = await readInvokeError(error);
+      const activeInvoiceId = code === 'ACTIVE_OBJECT_EXISTS'
+        && typeof payload?.invoice_id === 'string'
+        && payload.invoice_id.trim().length > 0
+        ? payload.invoice_id
+        : null;
+      setXmlDuplicateInvoiceId(activeInvoiceId);
 
-      if (payload && payload.run_status === 'cleanup_required') {
+      if (code === 'ACTIVE_OBJECT_EXISTS') {
+        setXmlNewRunAllowed(false);
+      } else if (payload && payload.run_status === 'cleanup_required') {
         setXmlRetry({ runId, file, clientName, sha256 });
         setXmlNewRunAllowed(false);
       } else if (payload && payload.run_status === 'failed') {
@@ -434,6 +446,7 @@ function CheckContent() {
     setXmlError('');
     setXmlNewRunAllowed(false);
     setXmlRetry(null);
+    setXmlDuplicateInvoiceId(null);
 
     if (!canWrite) {
       setXmlError('ليس لديك صلاحية لتنفيذ هذا الإجراء.');
@@ -507,6 +520,7 @@ function CheckContent() {
     xmlBusyRef.current = true;
     setXmlBusy(true);
     setXmlError('');
+    setXmlDuplicateInvoiceId(null);
     try {
       await uploadXmlRun(xmlRetry.runId, xmlRetry.file, xmlRetry.clientName, xmlRetry.sha256);
     } catch (error) {
@@ -779,6 +793,13 @@ function CheckContent() {
                 <div className="result-panel error" role="alert">
                   <b>لم يتم فحص الملف</b>
                   <p>{xmlError}</p>
+                  {xmlDuplicateInvoiceId && (
+                    <p>
+                      <a href={`/invoice?id=${encodeURIComponent(xmlDuplicateInvoiceId)}`}>
+                        فتح الفاتورة المحفوظة ←
+                      </a>
+                    </p>
+                  )}
                 </div>
               )}
 

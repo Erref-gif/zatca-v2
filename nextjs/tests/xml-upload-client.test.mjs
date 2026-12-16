@@ -153,6 +153,24 @@ test('describeXmlError returns actionable Arabic messages and cleanup fallback',
   assert.match(describeXmlError('NOPE'), /تعذر إكمال فحص الملف/);
 });
 
+test('describeXmlError links to the saved invoice when ACTIVE_OBJECT_EXISTS includes invoice_id', () => {
+  assert.equal(
+    describeXmlError('ACTIVE_OBJECT_EXISTS', { invoice_id: 'invoice-123' }),
+    'هذا الملف محفوظ مسبقًا في المكتب لفحص آخر. افتح الفاتورة المحفوظة أو استخدم ملفًا مختلفًا.',
+  );
+});
+
+test('describeXmlError explains that no invoice exists when ACTIVE_OBJECT_EXISTS has no invoice_id', () => {
+  assert.equal(
+    describeXmlError('ACTIVE_OBJECT_EXISTS', { invoice_id: null }),
+    'هذا الملف محفوظ مسبقًا في المكتب لفحص آخر، ولم تُنشأ منه فاتورة. استخدم ملفًا مختلفًا.',
+  );
+  assert.equal(
+    describeXmlError('ACTIVE_OBJECT_EXISTS'),
+    'هذا الملف محفوظ مسبقًا في المكتب لفحص آخر، ولم تُنشأ منه فاتورة. استخدم ملفًا مختلفًا.',
+  );
+});
+
 test('getXmlResultView covers every supported result and the unknown fallback', () => {
   for (const status of [
     'passed',

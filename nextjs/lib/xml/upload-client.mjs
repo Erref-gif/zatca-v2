@@ -226,6 +226,12 @@ export function describeXmlError(code, payload = null) {
   const raw = String(code || payload?.error || '').trim();
   const key = raw.toUpperCase();
 
+  if (key === 'ACTIVE_OBJECT_EXISTS') {
+    const invoiceId = typeof payload?.invoice_id === 'string' ? payload.invoice_id.trim() : '';
+    return invoiceId
+      ? 'هذا الملف محفوظ مسبقًا في المكتب لفحص آخر. افتح الفاتورة المحفوظة أو استخدم ملفًا مختلفًا.'
+      : 'هذا الملف محفوظ مسبقًا في المكتب لفحص آخر، ولم تُنشأ منه فاتورة. استخدم ملفًا مختلفًا.';
+  }
   if (ERROR_MESSAGES[key]) {
     return ERROR_MESSAGES[key];
   }

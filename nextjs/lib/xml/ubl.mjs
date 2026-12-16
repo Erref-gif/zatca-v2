@@ -580,16 +580,21 @@ export function checkUblInvoice(input, options = {}) {
 
   const validation = XMLValidator.validate(text, { allowBooleanAttributes: false });
   if (validation !== true) {
-    const reason = validation && validation.err ? validation.err.msg : 'بنية XML غير صالحة.';
-    return invalid(CHECK_CODES.xmlWellFormed, `XML غير صالح: ${reason}`);
+    return invalid(
+      CHECK_CODES.xmlWellFormed,
+      'XML غير صالح بنيويًا. راجع إغلاق الوسوم وترتيبها ثم أعد المحاولة.',
+    );
   }
   pass(checks, CHECK_CODES.xmlWellFormed, 'XML صالح بنيويًا.');
 
   let parsed;
   try {
     parsed = parser.parse(text);
-  } catch (error) {
-    return invalid(CHECK_CODES.xmlWellFormed, `تعذر تحليل XML: ${error && error.message ? error.message : 'خطأ غير معروف'}`);
+  } catch {
+    return invalid(
+      CHECK_CODES.xmlWellFormed,
+      'تعذر تحليل XML بنيويًا. راجع إغلاق الوسوم وترتيبها ثم أعد المحاولة.',
+    );
   }
 
   const rootKeys = Object.keys(parsed).filter(

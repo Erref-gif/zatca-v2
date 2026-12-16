@@ -64,12 +64,19 @@ type CleanupOutcome = {
 class UploadError extends Error {
   status: number;
   code: string;
+  details?: Record<string, unknown>;
 
-  constructor(status: number, code: string, message?: string) {
+  constructor(
+    status: number,
+    code: string,
+    message?: string,
+    details?: Record<string, unknown>,
+  ) {
     super(message ?? code);
     this.name = 'UploadError';
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -937,14 +944,34 @@ async function handleUploadRequestWithDeps(
 
     const activeRow = await findActiveInvoiceFile(env, run.organization_id, sha256, fetchImpl);
     if (activeRow) {
-      throw new UploadError(409, 'ACTIVE_OBJECT_EXISTS');
+      await patchRun(
+        env,
+        run.id,
+        { run_status: 'failed', error_code: 'ACTIVE_OBJECT_EXISTS' },
+        fetchImpl,
+      );
+      throw new UploadError(409, 'ACTIVE_OBJECT_EXISTS', undefined, {
+        invoice_id: activeRow.invoice_id ?? null,
+        file_id: activeRow.id,
+        run_status: 'failed',
+      });
     }
 
     const folder = `org/${run.organization_id}/runs/${run.id}`;
     const objectName = `${sha256}.xml`;
     const storagePath = `${folder}/${objectName}`;
     if (await objectExists(env, storagePath, fetchImpl)) {
-      throw new UploadError(409, 'ACTIVE_OBJECT_EXISTS');
+      await patchRun(
+        env,
+        run.id,
+        { run_status: 'failed', error_code: 'ACTIVE_OBJECT_EXISTS' },
+        fetchImpl,
+      );
+      throw new UploadError(409, 'ACTIVE_OBJECT_EXISTS', undefined, {
+        invoice_id: null,
+        file_id: null,
+        run_status: 'failed',
+      });
     }
 
     let uploaded = false;
@@ -1071,7 +1098,11 @@ async function handleUploadRequestWithDeps(
     }
   } catch (error) {
     if (error instanceof UploadError) {
-      return jsonResponse({ ok: false, error: error.code }, error.status, origin);
+      return jsonResponse(
+        { ...(error.details ?? {}), ok: false, error: error.code },
+        error.status,
+        origin,
+      );
     }
     return jsonResponse({ ok: false, error: 'INTERNAL_ERROR' }, 500, origin);
   }

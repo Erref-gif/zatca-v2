@@ -587,6 +587,7 @@ test('P0-B2-1 Edge: an active object for the same organization and SHA is reject
         sha256: sha,
         storage_path: `org/${ORG_ID}/runs/${RUN_ID}/${sha}.xml`,
         upload_status: 'uploaded',
+        invoice_id: 'known-invoice-1',
         deleted_at: null,
       },
     ],
@@ -598,10 +599,44 @@ test('P0-B2-1 Edge: an active object for the same organization and SHA is reject
     harness.fetchImpl,
   );
   assert.equal(response.status, 409);
-  assert.equal((await response.json()).error, 'ACTIVE_OBJECT_EXISTS');
+  const body = await response.json();
+  assert.equal(body.error, 'ACTIVE_OBJECT_EXISTS');
+  assert.equal(body.invoice_id, 'known-invoice-1');
+  assert.equal(body.file_id, 'existing-file');
+  assert.equal(body.run_status, 'failed');
+  assert.equal(harness.state.runs[0].run_status, 'failed');
+  assert.equal(harness.state.runs[0].error_code, 'ACTIVE_OBJECT_EXISTS');
   assert.equal(harness.state.uploadCalls.length, 0);
   assert.equal(harness.state.files.length, 1);
   assert.equal(harness.state.objects.size, 0);
+});
+
+test('P0-B2-1 Edge: an existing storage object at the same path fails the run with null invoice and file details', async () => {
+  const fileBytes = new TextEncoder().encode('<Invoice/>');
+  const sha = sha256HexNode(fileBytes);
+  const expectedPath = `org/${ORG_ID}/runs/${RUN_ID}/${sha}.xml`;
+  const harness = createHarness();
+  harness.state.objects.set(expectedPath, {
+    bytes: fileBytes,
+    mimeType: 'application/xml',
+  });
+
+  const response = await handleUploadRequest(
+    buildUploadRequest({ bytes: fileBytes }),
+    harness.env,
+    harness.fetchImpl,
+  );
+  assert.equal(response.status, 409);
+  const body = await response.json();
+  assert.equal(body.error, 'ACTIVE_OBJECT_EXISTS');
+  assert.equal(body.invoice_id, null);
+  assert.equal(body.file_id, null);
+  assert.equal(body.run_status, 'failed');
+  assert.equal(harness.state.runs[0].run_status, 'failed');
+  assert.equal(harness.state.runs[0].error_code, 'ACTIVE_OBJECT_EXISTS');
+  assert.equal(harness.state.uploadCalls.length, 0);
+  assert.equal(harness.state.files.length, 0);
+  assert.equal(harness.state.objects.size, 1);
 });
 
 test('P0-B2-1 Edge: upload failure creates no pending row and no object', async () => {

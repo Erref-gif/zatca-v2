@@ -46,6 +46,14 @@ test('the check page sends XML through start_check_run and the upload-xml Edge F
   assert.doesNotMatch(page, /mark_cleanup_required|storage_missing_verified/);
 });
 
+test('the check page links XML duplicates to the saved invoice and blocks a new-run loop', async () => {
+  const page = await read('app/check/page.tsx');
+  assert.match(page, /const \[xmlDuplicateInvoiceId, setXmlDuplicateInvoiceId\] = useState<string \| null>\(null\)/);
+  assert.match(page, /\/invoice\?id=\$\{encodeURIComponent\(xmlDuplicateInvoiceId\)\}/);
+  assert.match(page, /فتح الفاتورة المحفوظة ←/);
+  assert.match(page, /if \(code === 'ACTIVE_OBJECT_EXISTS'\) \{\s*setXmlNewRunAllowed\(false\);/);
+});
+
 test('invoice details and report read persisted invoices, not demo storage', async () => {
   for (const page of ['app/invoice/page.tsx', 'app/report/page.tsx']) {
     const source = await read(page);
