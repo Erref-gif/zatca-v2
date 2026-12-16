@@ -34,8 +34,9 @@
 --   P1-B rows (backfill plan documented in MANUAL REVIEW).
 --
 -- Storage is not atomic with SQL: SQL cannot prove an object exists, has the
--- claimed size/MIME, or matches the SHA-256. attach_uploaded_file therefore
--- requires the external upload contract documented in PART 8.
+-- claimed size/MIME, or matches the SHA-256. The upload-xml Edge Function is
+-- therefore the sole owner of invoice_files creation/attachment and verifies
+-- Storage before calling the server-only persist_check_result RPC.
 --
 -- No existing V7 RLS policy is dropped by this draft. Only a SELECT policy on
 -- the new xml_check_runs table is added, and direct audit writes are revoked
@@ -198,6 +199,10 @@ create unique index if not exists uq_invoices_run_id
 --   * XML: source='xml', run_id NOT NULL, completed supported run required.
 -- Anything else is rejected. Legacy manual rows get source='manual' by the
 -- column default and keep working unchanged.
+-- P0-B1 compliance mapping rule: for XML invoices compliance_status must equal
+-- xml_check_runs.result_status (passed -> passed, rejected-total -> rejected-total,
+-- rejected-vat -> rejected-vat, needs_review -> needs_review); unsupported and
+-- invalid_file never create an invoice.
 create or replace function public.fn_invoices_require_completed_supported_run()
 returns trigger
 language plpgsql
@@ -235,8 +240,17 @@ begin
     if v_run.run_status <> 'completed' then
         raise exception 'INVOICE_RUN_NOT_COMPLETED';
     end if;
+    if new.run_id is not null
+       and v_run.result_status in ('unsupported', 'invalid_file') then
+        raise exception 'INVOICE_FROM_REJECTED_RUN_NOT_ALLOWED';
+    end if;
     if v_run.result_status not in ('passed', 'rejected-total', 'rejected-vat', 'needs_review') then
         raise exception 'INVOICE_RESULT_NOT_SUPPORTED';
+    end if;
+    if new.run_id is not null and v_run.id is not null then
+        if new.compliance_status is distinct from v_run.result_status then
+            raise exception 'INVOICE_COMPLIANCE_STATUS_MISMATCH';
+        end if;
     end if;
 
     return new;
@@ -245,7 +259,7 @@ $function$;
 
 drop trigger if exists tr_invoices_require_supported_run on public.invoices;
 create trigger tr_invoices_require_supported_run
-    before insert or update of source, run_id, organization_id, client_id on public.invoices
+    before insert or update of source, run_id, organization_id, client_id, compliance_status on public.invoices
     for each row execute function public.fn_invoices_require_completed_supported_run();
 
 -- =====================================================================
@@ -328,14 +342,15 @@ create trigger tr_invoice_files_protect_path
 -- v7 already has: id, organization_id, invoice_id, rule_id,
 -- rule_set_version (integer), status, message, created_at.
 --
--- Version plan: the V7 integer column stays untouched for legacy rows. New
--- P1-B rows write the authoritative text version to rule_set_version_text.
+-- Version plan: rule_set_version_text is the only read source for new code
+-- and reports. The legacy V7 integer column rule_set_version is DEPRECATED
+-- (see comment on column below) and stays untouched only for legacy rows; it
+-- must not be read by new code or dropped in P1-B.
 -- Backfill (Staging, after review):
 --   update public.invoice_checks
 --      set rule_set_version_text = rule_set_version::text
 --    where rule_set_version_text is null;
--- Then validate, and only later consider NOT NULL. Do not drop the integer
--- column until all readers/exports stop using it.
+-- Then validate, and only later consider NOT NULL.
 -- =====================================================================
 
 alter table public.invoice_checks alter column invoice_id drop not null;
@@ -348,6 +363,17 @@ alter table public.invoice_checks add column if not exists severity text;
 alter table public.invoice_checks add column if not exists details jsonb not null default '{}'::jsonb;
 alter table public.invoice_checks add column if not exists location text not null default 'invoice';
 alter table public.invoice_checks add column if not exists rule_set_version_text text;
+
+-- DEPRECATED legacy V7 integer column: read rule_set_version_text only.
+comment on column public.invoice_checks.rule_set_version is
+    'DEPRECATED legacy V7 integer rule_set_version; use rule_set_version_text as the only read source. Column is kept for backward compatibility and must not be dropped in P1-B.';
+
+alter table public.invoice_checks drop constraint if exists chk_invoice_checks_rule_set_version_text;
+alter table public.invoice_checks add constraint chk_invoice_checks_rule_set_version_text
+    check (
+        run_id is null
+        or (rule_set_version_text is not null and length(trim(rule_set_version_text)) > 0)
+    ) not valid;
 
 alter table public.invoice_checks drop constraint if exists chk_invoice_checks_result;
 alter table public.invoice_checks add constraint chk_invoice_checks_result
@@ -383,10 +409,11 @@ create unique index if not exists uq_invoice_checks_run_code_location
 -- v7 already has: organization_id, client_id, invoice_id,
 -- invoice_check_id, report_title, rule_set_version (integer),
 -- summary_data, storage_path, sent_to_email, generated_at.
--- Version plan: keep the V7 integer column for legacy rows; new P1-B rows
--- write rule_set_version_text from xml_check_runs.rule_set_version.
+-- Version plan: rule_set_version_text is the only read source for new code
+-- and reports. The legacy V7 integer column rule_set_version is DEPRECATED
+-- (see comment on column below) and stays untouched only for legacy rows; it
+-- must not be read by new code or dropped in P1-B.
 -- Backfill (Staging, after review): copy rule_set_version::text where null.
--- Do not drop the integer column until all readers/exports are migrated.
 -- =====================================================================
 
 alter table public.reports add column if not exists run_id uuid;
@@ -396,6 +423,17 @@ alter table public.reports add column if not exists engine_version text;
 alter table public.reports add column if not exists metadata jsonb not null default '{}'::jsonb;
 alter table public.reports add column if not exists generated_by uuid references auth.users(id) on delete set null;
 alter table public.reports add column if not exists rule_set_version_text text;
+
+-- DEPRECATED legacy V7 integer column: read rule_set_version_text only.
+comment on column public.reports.rule_set_version is
+    'DEPRECATED legacy V7 integer rule_set_version; use rule_set_version_text as the only read source. Column is kept for backward compatibility and must not be dropped in P1-B.';
+
+alter table public.reports drop constraint if exists chk_reports_rule_set_version_text;
+alter table public.reports add constraint chk_reports_rule_set_version_text
+    check (
+        run_id is null
+        or (rule_set_version_text is not null and length(trim(rule_set_version_text)) > 0)
+    ) not valid;
 
 alter table public.reports drop constraint if exists chk_reports_status;
 alter table public.reports add constraint chk_reports_status
@@ -534,8 +572,10 @@ create trigger tr_xml_check_runs_guard
 
 -- =====================================================================
 -- PART 8: RPCs
--- All write paths derive organization_id from membership. The browser may
--- send client_id/run_id, never organization_id.
+-- Server-only RPCs (persist_check_result and complete_cleanup)
+-- are granted to service_role only and reject any other
+-- caller with NOT_SERVER_ONLY. The Edge Function passes organization_id and
+-- actor user_id after verifying JWT membership; the browser never calls them.
 -- =====================================================================
 
 create or replace function public.start_check_run(
@@ -643,137 +683,23 @@ begin
 end;
 $function$;
 
--- UPLOAD CONTRACT (external and mandatory):
---   1. Upload the XML server-side (service_role, never the browser) to the
---      deterministic path: org/{organization_id}/runs/{run_id}/{sha256}.xml
---   2. After upload, verify object existence, size, MIME, and SHA-256.
---   3. Only then call this RPC.
--- SQL cannot prove Storage state. This RPC never accepts organization_id,
--- storage_bucket, or storage_path from the caller; it derives the new path
--- from the run/org and reuses the stored path for an existing active hash.
--- If the RPC fails after upload, the caller deletes the object and calls
--- mark_cleanup_required.
-create or replace function public.attach_uploaded_file(
-    p_run_id uuid,
-    p_sha256 text,
-    p_file_size integer,
-    p_mime_type text,
-    p_filename text
-)
-returns uuid
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $function$
-declare
-    v_user uuid := auth.uid();
-    v_run public.xml_check_runs%rowtype;
-    v_file public.invoice_files%rowtype;
-    v_file_id uuid;
-    v_expected_path text;
-begin
-    if v_user is null then
-        raise exception 'AUTH_REQUIRED';
-    end if;
+-- UPLOAD / INVOICE_FILES OWNERSHIP CONTRACT:
+--   The upload-xml Edge Function is the sole owner of invoice_files creation
+--   and upload lifecycle transitions. There is no separate attach RPC in
+--   this migration (P1-B Fix Pack): the Edge Function verifies the JWT,
+--   membership/role, active hash, uploads server-side with service_role to the
+--   deterministic path org/{organization_id}/runs/{run_id}/{sha256}.xml, then
+--   verifies object existence, size, MIME, and SHA-256. Only after verification
+--   does it insert/transition the invoice_files row to upload_status='uploaded'
+--   and call the server-only persist_check_result RPC. persist_check_result
+--   validates that an active uploaded invoice_files row exists; it does not
+--   accept storage_bucket or storage_path from the browser.
 
-    select * into v_run
-    from public.xml_check_runs
-    where id = p_run_id
-    for update;
-
-    if not found then
-        raise exception 'RUN_NOT_FOUND';
-    end if;
-    if not exists (
-        select 1 from public.organization_members m
-        where m.organization_id = v_run.organization_id
-          and m.user_id = v_user
-          and m.role in ('owner', 'accountant')
-    ) then
-        raise exception 'FORBIDDEN';
-    end if;
-    if v_run.run_status not in ('received', 'validating') then
-        raise exception 'RUN_NOT_ACCEPTING_UPLOAD';
-    end if;
-    if p_sha256 is null or p_sha256 !~ '^[a-f0-9]{64}$' then
-        raise exception 'INVALID_SHA256';
-    end if;
-    if p_file_size is null or p_file_size < 1 or p_file_size > 5242880 then
-        raise exception 'INVALID_FILE_SIZE';
-    end if;
-    if p_mime_type not in ('application/xml', 'text/xml') then
-        raise exception 'INVALID_MIME_TYPE';
-    end if;
-    if p_filename is null or length(trim(p_filename)) = 0 or length(p_filename) > 255 then
-        raise exception 'INVALID_FILENAME';
-    end if;
-
-    if v_run.sha256 is not null and v_run.sha256 <> p_sha256 then
-        raise exception 'RUN_SHA256_MISMATCH';
-    end if;
-
-    -- One active physical object per (organization_id, sha256). A later run
-    -- with the same file reuses the existing row and its immutable path.
-    -- invoice_files.run_id records the run that uploaded the object; later
-    -- runs correlate through xml_check_runs.sha256.
-    select * into v_file
-    from public.invoice_files f
-    where f.organization_id = v_run.organization_id
-      and f.sha256 = p_sha256
-      and f.deleted_at is null
-      and f.upload_status = 'uploaded'
-    limit 1;
-
-    if found then
-        update public.xml_check_runs
-        set sha256 = p_sha256,
-            run_status = case when run_status = 'received' then 'validating' else run_status end
-        where id = v_run.id;
-        insert into public.audit_logs (
-            organization_id, user_id, action, target_type, target_id, details
-        ) values (
-            v_run.organization_id, v_user, 'xml_check_run.file_reused',
-            'invoice_file', v_file.id,
-            jsonb_build_object('run_id', v_run.id, 'sha256', p_sha256)
-        );
-        return v_file.id;
-    end if;
-
-    v_expected_path := format(
-        'org/%s/runs/%s/%s.xml',
-        v_run.organization_id::text, v_run.id::text, p_sha256
-    );
-
-    -- A concurrent insert of the same active hash fails on the partial
-    -- unique index. The caller must delete its freshly uploaded object.
-    insert into public.invoice_files (
-        organization_id, invoice_id, run_id, filename, file_size,
-        mime_type, file_hash, sha256, storage_bucket, storage_path,
-        upload_status, uploaded_by
-    ) values (
-        v_run.organization_id, null, v_run.id, p_filename, p_file_size,
-        p_mime_type, p_sha256, p_sha256, 'invoice-xml-private', v_expected_path,
-        'uploaded', v_user
-    ) returning id into v_file_id;
-
-    update public.xml_check_runs
-    set sha256 = p_sha256,
-        run_status = case when run_status = 'received' then 'validating' else run_status end
-    where id = v_run.id;
-
-    insert into public.audit_logs (
-        organization_id, user_id, action, target_type, target_id, details
-    ) values (
-        v_run.organization_id, v_user, 'xml_check_run.file_attached',
-        'invoice_file', v_file_id,
-        jsonb_build_object('run_id', v_run.id, 'sha256', p_sha256)
-    );
-
-    return v_file_id;
-end;
-$function$;
+drop function if exists public.persist_check_result(uuid, text, text, text, text, text, timestamptz, jsonb, jsonb, jsonb, jsonb);
 
 create or replace function public.persist_check_result(
+    p_organization_id uuid,
+    p_actor_user_id uuid,
     p_run_id uuid,
     p_result_status text,
     p_engine_version text,
@@ -792,30 +718,35 @@ security definer
 set search_path = public, pg_temp
 as $function$
 declare
-    v_user uuid := auth.uid();
     v_run public.xml_check_runs%rowtype;
     v_invoice_id uuid;
     v_currency text;
+    v_rule_set_version_text text;
 begin
-    if v_user is null then
-        raise exception 'AUTH_REQUIRED';
+    if coalesce(auth.role(), '') <> 'service_role'
+       and session_user <> 'service_role' then
+        raise exception 'NOT_SERVER_ONLY';
+    end if;
+    if p_organization_id is null or p_actor_user_id is null then
+        raise exception 'ORGANIZATION_AND_ACTOR_REQUIRED';
+    end if;
+    if not exists (
+        select 1 from public.organization_members m
+        where m.organization_id = p_organization_id
+          and m.user_id = p_actor_user_id
+          and m.role in ('owner', 'accountant')
+    ) then
+        raise exception 'FORBIDDEN';
     end if;
 
     select * into v_run
     from public.xml_check_runs
     where id = p_run_id
+      and organization_id = p_organization_id
     for update;
 
     if not found then
         raise exception 'RUN_NOT_FOUND';
-    end if;
-    if not exists (
-        select 1 from public.organization_members m
-        where m.organization_id = v_run.organization_id
-          and m.user_id = v_user
-          and m.role in ('owner', 'accountant')
-    ) then
-        raise exception 'FORBIDDEN';
     end if;
     if v_run.run_status = 'completed' then
         -- Idempotent retry: a double submit or network retry with the same
@@ -841,6 +772,10 @@ begin
         raise exception 'ENGINE_VERSION_REQUIRED';
     end if;
     if p_rule_set_version is null or length(trim(p_rule_set_version)) = 0 then
+        raise exception 'RULE_SET_VERSION_REQUIRED';
+    end if;
+    v_rule_set_version_text := trim(p_rule_set_version);
+    if v_rule_set_version_text is null or length(v_rule_set_version_text) = 0 then
         raise exception 'RULE_SET_VERSION_REQUIRED';
     end if;
     if p_country_code is not null and p_country_code !~ '^[A-Za-z]{2}$' then
@@ -932,7 +867,7 @@ begin
     set run_status = 'completed',
         result_status = p_result_status,
         engine_version = p_engine_version,
-        rule_set_version = p_rule_set_version,
+        rule_set_version = v_rule_set_version_text,
         country_code = upper(coalesce(p_country_code, v_run.country_code)),
         currency = v_currency,
         summary = coalesce(p_summary, '{}'::jsonb),
@@ -964,7 +899,7 @@ begin
             p_invoice->>'seller_name', p_invoice->>'seller_vat',
             p_invoice->>'buyer_name', p_invoice->>'buyer_vat',
             upper(coalesce(p_invoice->>'country_code', p_country_code, v_run.country_code)),
-            p_engine_version, p_rule_set_version, true, v_run.id
+            p_engine_version, v_rule_set_version_text, true, v_run.id
         ) returning id into v_invoice_id;
 
         -- Link the stored object to the invoice. The Storage path itself is
@@ -989,7 +924,7 @@ begin
         coalesce(item->'details', '{}'::jsonb),
         coalesce(item->>'location', 'invoice'),
         coalesce(item->>'message', ''),
-        p_rule_set_version
+        v_rule_set_version_text
     from jsonb_array_elements(p_checks) as item;
 
     if p_report is not null then
@@ -1002,19 +937,19 @@ begin
             coalesce(p_report->>'title', 'تقرير فحص أولي'),
             coalesce(p_report->'summary', p_summary, '{}'::jsonb),
             p_engine_version, p_report, v_run.id, p_result_status,
-            true, v_user, p_rule_set_version
+            true, p_actor_user_id, v_rule_set_version_text
         );
     end if;
 
     insert into public.audit_logs (
         organization_id, user_id, action, target_type, target_id, details
     ) values (
-        v_run.organization_id, v_user, 'xml_check_run.completed',
+        v_run.organization_id, p_actor_user_id, 'xml_check_run.completed',
         'xml_check_run', v_run.id,
         jsonb_build_object(
             'result_status', p_result_status,
             'invoice_id', v_invoice_id,
-            'rule_set_version', p_rule_set_version
+            'rule_set_version', v_rule_set_version_text
         )
     );
 end;
@@ -1080,9 +1015,19 @@ begin
 end;
 $function$;
 
+drop function if exists public.complete_cleanup(uuid, text);
+drop function if exists public.complete_cleanup(uuid, uuid, uuid, text);
+
+-- The Edge Function verifies the object is absent from Storage (404/not_found)
+-- after deleting it, then calls this server-only RPC with
+-- p_storage_missing_verified = true. Without that attestation the row is never
+-- marked deleted and the run stays in cleanup_required.
 create or replace function public.complete_cleanup(
+    p_organization_id uuid,
+    p_actor_user_id uuid,
     p_run_id uuid,
-    p_error_code text default null
+    p_error_code text default null,
+    p_storage_missing_verified boolean default false
 )
 returns void
 language plpgsql
@@ -1090,31 +1035,38 @@ security definer
 set search_path = public, pg_temp
 as $function$
 declare
-    v_user uuid := auth.uid();
     v_run public.xml_check_runs%rowtype;
 begin
-    if v_user is null then
-        raise exception 'AUTH_REQUIRED';
+    if coalesce(auth.role(), '') <> 'service_role'
+       and session_user <> 'service_role' then
+        raise exception 'NOT_SERVER_ONLY';
+    end if;
+    if p_organization_id is null or p_actor_user_id is null then
+        raise exception 'ORGANIZATION_AND_ACTOR_REQUIRED';
+    end if;
+    if not exists (
+        select 1 from public.organization_members m
+        where m.organization_id = p_organization_id
+          and m.user_id = p_actor_user_id
+          and m.role in ('owner', 'accountant')
+    ) then
+        raise exception 'FORBIDDEN';
     end if;
 
     select * into v_run
     from public.xml_check_runs
     where id = p_run_id
+      and organization_id = p_organization_id
     for update;
 
     if not found then
         raise exception 'RUN_NOT_FOUND';
     end if;
-    if not exists (
-        select 1 from public.organization_members m
-        where m.organization_id = v_run.organization_id
-          and m.user_id = v_user
-          and m.role in ('owner', 'accountant')
-    ) then
-        raise exception 'FORBIDDEN';
-    end if;
     if v_run.run_status <> 'cleanup_required' then
         raise exception 'RUN_NOT_IN_CLEANUP';
+    end if;
+    if p_storage_missing_verified is not true then
+        raise exception 'CLEANUP_DELETION_NOT_VERIFIED';
     end if;
 
     -- Defensive: never mark an object deleted if another live row references
@@ -1149,7 +1101,7 @@ begin
     insert into public.audit_logs (
         organization_id, user_id, action, target_type, target_id, details
     ) values (
-        v_run.organization_id, v_user, 'xml_check_run.cleanup_completed',
+        v_run.organization_id, p_actor_user_id, 'xml_check_run.cleanup_completed',
         'xml_check_run', v_run.id,
         jsonb_build_object(
             'error_code', coalesce(nullif(trim(p_error_code), ''), v_run.error_code)
@@ -1163,16 +1115,14 @@ $function$;
 -- =====================================================================
 
 revoke all on function public.start_check_run(uuid, text, text, text, text, text) from public, anon;
-revoke all on function public.attach_uploaded_file(uuid, text, integer, text, text) from public, anon;
-revoke all on function public.persist_check_result(uuid, text, text, text, text, text, timestamptz, jsonb, jsonb, jsonb, jsonb) from public, anon;
+revoke all on function public.persist_check_result(uuid, uuid, uuid, text, text, text, text, text, timestamptz, jsonb, jsonb, jsonb, jsonb) from public, anon, authenticated;
 revoke all on function public.mark_cleanup_required(uuid, text) from public, anon;
-revoke all on function public.complete_cleanup(uuid, text) from public, anon;
+revoke all on function public.complete_cleanup(uuid, uuid, uuid, text, boolean) from public, anon, authenticated;
 
 grant execute on function public.start_check_run(uuid, text, text, text, text, text) to authenticated;
-grant execute on function public.attach_uploaded_file(uuid, text, integer, text, text) to authenticated;
-grant execute on function public.persist_check_result(uuid, text, text, text, text, text, timestamptz, jsonb, jsonb, jsonb, jsonb) to authenticated;
 grant execute on function public.mark_cleanup_required(uuid, text) to authenticated;
-grant execute on function public.complete_cleanup(uuid, text) to authenticated;
+grant execute on function public.persist_check_result(uuid, uuid, uuid, text, text, text, text, text, timestamptz, jsonb, jsonb, jsonb, jsonb) to service_role;
+grant execute on function public.complete_cleanup(uuid, uuid, uuid, text, boolean) to service_role;
 
 -- =====================================================================
 -- MANUAL REVIEW BEFORE APPLYING
@@ -1203,8 +1153,10 @@ grant execute on function public.complete_cleanup(uuid, text) to authenticated;
 --    - Manual updates do not touch source/run_id, so they skip XML checks.
 --
 -- 3. Rule versions / legacy rows:
---    - V7 integer rule_set_version columns stay untouched. New P1-B rows
---      write rule_set_version_text (text, e.g. 1.0.0 or sa-ubl-2026.1).
+--    - V7 integer rule_set_version columns are DEPRECATED and stay untouched
+--      only for legacy compatibility (do not drop in P1-B). rule_set_version_text
+--      is the only read source in new code and reports. New P1-B rows write
+--      rule_set_version_text (text, e.g. 1.0.0 or sa-ubl-2026.1).
 --    - Backfill in Staging after review:
 --        update public.invoice_checks
 --           set rule_set_version_text = rule_set_version::text
@@ -1220,11 +1172,16 @@ grant execute on function public.complete_cleanup(uuid, text) to authenticated;
 --
 -- 4. Storage contract:
 --    - SQL cannot prove object existence, size, MIME, or SHA-256.
---    - Upload server-side (service_role) to the deterministic path, verify
---      the object, and only then call attach_uploaded_file.
---    - attach_uploaded_file no longer accepts organization_id,
---      storage_bucket, or storage_path; it derives/loads them. The browser
---      cannot choose them.
+--    - The upload-xml Edge Function is the sole owner of invoice_files
+--      attachment and upload lifecycle: it uploads server-side (service_role)
+--      to the deterministic path, verifies the object, records the uploaded
+--      file, and then calls persist_check_result. There is no attach RPC.
+--    - persist_check_result and complete_cleanup are server-only
+--      (service_role) and reject direct authenticated calls with
+--      NOT_SERVER_ONLY using only auth.role() and session_user (never the
+--      SECURITY DEFINER function owner role). They accept organization_id and
+--      actor user_id only from the trusted Edge Function and never accept
+--      storage_bucket or storage_path from the browser.
 --    - On SQL failure after upload: mark_cleanup_required, delete the object,
 --      then complete_cleanup. Never move the object.
 --    - This migration does NOT create the bucket. Create private

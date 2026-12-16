@@ -736,7 +736,8 @@ export function checkUblInvoice(input, options = {}) {
   const extractedLines = [];
   const computedLines = [];
 
-  for (const line of lines) {
+  for (const [lineIndex, line] of lines.entries()) {
+    const lineLocation = `line:${lineIndex + 1}`;
     const extensionMinor = moneyOrNull(line.lineExtensionAmount);
     if (line.lineExtensionAmount === null || extensionMinor === null) {
       return invalid(CHECK_CODES.lineData, 'أحد البنود ينقصه LineExtensionAmount صالح.');
@@ -751,12 +752,12 @@ export function checkUblInvoice(input, options = {}) {
 
     if (line.quantity === null || line.unitPrice === null) {
       needsReview = true;
-      warn(checks, warnings, CHECK_CODES.lineData, 'أحد البنود ينقصه الكمية أو سعر الوحدة؛ تم الاعتماد على LineExtensionAmount المعلن.');
+      warn(checks, warnings, CHECK_CODES.lineData, 'أحد البنود ينقصه الكمية أو سعر الوحدة؛ تم الاعتماد على LineExtensionAmount المعلن.', { location: lineLocation });
     } else {
       const grossMinor = multiplyToMinor(line.quantity, line.unitPrice);
       if (grossMinor === null) {
         needsReview = true;
-        warn(checks, warnings, CHECK_CODES.lineData, 'الكمية أو سعر الوحدة ليس رقمًا عشريًا صالحًا في أحد البنود.');
+        warn(checks, warnings, CHECK_CODES.lineData, 'الكمية أو سعر الوحدة ليس رقمًا عشريًا صالحًا في أحد البنود.', { location: lineLocation });
       } else {
         let adjustment = ZERO;
         let adjustmentProblem = false;
@@ -770,7 +771,7 @@ export function checkUblInvoice(input, options = {}) {
         }
         if (adjustmentProblem) {
           needsReview = true;
-          warn(checks, warnings, CHECK_CODES.lineData, 'ChargeIndicator مفقود أو غير صالح في خصم/رسم بند.');
+          warn(checks, warnings, CHECK_CODES.lineData, 'ChargeIndicator مفقود أو غير صالح في خصم/رسم بند.', { location: lineLocation });
         }
 
         computedLine.netMinor = grossMinor + adjustment;
@@ -779,7 +780,7 @@ export function checkUblInvoice(input, options = {}) {
             checks,
             CHECK_CODES.lineExtension,
             'حساب أحد البنود لا يطابق LineExtensionAmount المعلن.',
-            { expected: formatMinor(computedLine.netMinor), actual: formatMinor(extensionMinor) },
+            { expected: formatMinor(computedLine.netMinor), actual: formatMinor(extensionMinor), location: lineLocation },
           );
         }
       }
@@ -788,27 +789,29 @@ export function checkUblInvoice(input, options = {}) {
     const category = computedLine.category;
     if (!category) {
       needsReview = true;
-      warn(checks, warnings, CHECK_CODES.taxCategories, 'أحد البنود ينقصه تصنيف ضريبي (ClassifiedTaxCategory/cbc:ID).');
+      warn(checks, warnings, CHECK_CODES.taxCategories, 'أحد البنود ينقصه تصنيف ضريبي (ClassifiedTaxCategory/cbc:ID).', { location: lineLocation });
     } else if (category !== 'S' && category !== 'Z' && category !== 'E') {
       needsReview = true;
-      warn(checks, warnings, CHECK_CODES.taxCategories, `التصنيف الضريبي ${category} غير مدعوم في هذه المرحلة.`);
+      warn(checks, warnings, CHECK_CODES.taxCategories, `التصنيف الضريبي ${category} غير مدعوم في هذه المرحلة.`, { location: lineLocation });
     } else {
       const rateBasisPoints = percentToBasisPoints(computedLine.ratePercent);
       if (computedLine.ratePercent !== null && rateBasisPoints === null) {
         needsReview = true;
-        warn(checks, warnings, CHECK_CODES.taxRate, 'نسبة الضريبة في أحد البنود ليست رقمًا صالحًا.');
+        warn(checks, warnings, CHECK_CODES.taxRate, 'نسبة الضريبة في أحد البنود ليست رقمًا صالحًا.', { location: lineLocation });
       } else if (category === 'S') {
         const expected = percentToBasisPoints(policy.standardVatRatePercent);
         if (rateBasisPoints !== null && rateBasisPoints !== expected) {
           fail(checks, CHECK_CODES.taxRate, 'نسبة الضريبة القياسية في أحد البنود لا تطابق سياسة الفحص (15%).', {
             expected: '15.00',
             actual: computedLine.ratePercent,
+            location: lineLocation,
           });
         }
       } else if (rateBasisPoints !== null && rateBasisPoints !== ZERO) {
         fail(checks, CHECK_CODES.taxRate, `الفئة ${category} يجب أن تكون نسبتها 0%.`, {
           expected: '0.00',
           actual: computedLine.ratePercent,
+          location: lineLocation,
         });
       }
     }
@@ -820,6 +823,7 @@ export function checkUblInvoice(input, options = {}) {
         fail(checks, CHECK_CODES.taxTotal, 'TaxAmount في أحد البنود لا يطابق الضريبة المحسوبة.', {
           expected: formatMinor(expectedLineTax),
           actual: line.taxAmount,
+          location: lineLocation,
         });
       }
     }

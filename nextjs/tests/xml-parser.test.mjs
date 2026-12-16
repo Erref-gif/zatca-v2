@@ -14,6 +14,11 @@ import {
   percentToBasisPoints,
   taxFromBasisPoints,
 } from '../lib/xml/money.mjs';
+import {
+  toPersistChecks,
+  toPersistInvoice,
+  toPersistPayload,
+} from '../lib/xml/to-persist.mjs';
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const FORBIDDEN_CLAIMS = /معتمد|مقبول من ZATCA|مطابق لمتطلبات ZATCA|مضمون القبول/;
@@ -342,4 +347,157 @@ test('money helpers use integer minor units and explicit half-up rounding', () =
   assert.equal(percentToBasisPoints('0'), 0n);
   assert.equal(taxFromBasisPoints(10000n, 1500n), 1500n);
   assert.equal(taxFromBasisPoints(2550n, 1500n), 383n);
+});
+
+test('P0-A: passing engine result maps to explicit persist checks and flat invoice fields', () => {
+  const result = checkFixture('valid-standard.xml');
+  const payload = toPersistPayload(result);
+
+  assert.equal(payload.result_status, 'passed');
+  assert.equal(payload.rule_set_version, 'sa-ubl-2026.1');
+  assert.notEqual(payload.rule_set_version, 1);
+  assert.ok(payload.checks.length > 0);
+
+  for (const check of payload.checks) {
+    assert.ok(check.result === 'passed' || check.result === 'warning');
+    assert.ok(check.severity === 'error' || check.severity === 'warning' || check.severity === 'info');
+    assert.equal(typeof check.location, 'string');
+    assert.ok(check.location.length > 0);
+    assert.ok(check.details && typeof check.details === 'object' && !Array.isArray(check.details));
+  }
+  assert.equal(payload.checks.some((check) => check.result === 'failed' || check.result === 'needs_review'), false);
+
+  const fileSize = payload.checks.find((check) => check.code === 'FILE_SIZE');
+  assert.equal(fileSize.result, 'passed');
+  assert.equal(fileSize.severity, 'info');
+  assert.ok(fileSize.details.size > 0);
+
+  assert.equal(payload.invoice.invoice_number, 'INV-STANDARD-001');
+  assert.equal(payload.invoice.subtotal, '100.00');
+  assert.equal(decimalToMinor(payload.invoice.vat_rate), 1500n);
+  assert.equal(payload.invoice.total, '115.00');
+  assert.match(payload.invoice.issue_date, /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test('P0-A: missing check result is rejected and passed contradicts failed or empty checks', () => {
+  assert.throws(
+    () => toPersistChecks([{}]),
+    (error) => error && error.code === 'CHECK_RESULT_REQUIRED',
+  );
+  const result = checkFixture('valid-standard.xml');
+  assert.throws(
+    () => toPersistPayload({ ...result, status: 'passed', checks: [{}] }),
+    (error) => error && error.code === 'CHECK_RESULT_REQUIRED',
+  );
+  assert.throws(
+    () => toPersistPayload({
+      ...result,
+      status: 'passed',
+      checks: [{ code: 'X', status: 'failed', message: 'failed' }],
+    }),
+    (error) => error && error.code === 'PASSED_RESULT_CONTRADICTS_CHECKS',
+  );
+});
+
+test('P0-A: duplicate checks across two invoice lines get distinct locations', () => {
+  const original = fixture('valid-three-lines.xml').toString('utf8');
+  let changed = 0;
+  const mutated = original.replace(
+    /(<cbc:InvoicedQuantity\b[^>]*>)([^<]*)(<\/cbc:InvoicedQuantity>)/g,
+    (match, open, _value, close) => {
+      if (changed >= 2) return match;
+      changed += 1;
+      return `${open}999${close}`;
+    },
+  );
+  assert.equal(changed, 2);
+
+  const result = checkUblInvoice(mutated);
+  const engineFailures = result.checks.filter(
+    (check) => check.code === 'LINE_EXTENSION' && check.status === 'failed',
+  );
+  assert.ok(engineFailures.length >= 2);
+
+  const payload = toPersistPayload(result);
+  const persisted = payload.checks.filter(
+    (check) => check.code === 'LINE_EXTENSION' && check.result === 'failed',
+  );
+  assert.ok(persisted.length >= 2);
+  assert.ok(persisted.some((check) => check.location === 'line:1'));
+  assert.ok(persisted.some((check) => check.location === 'line:2'));
+  const uniqueKeys = new Set(payload.checks.map((check) => `${check.code}\u0000${check.location}`));
+  assert.equal(uniqueKeys.size, payload.checks.length);
+
+  const fallback = toPersistChecks([
+    { code: 'SAME_CODE', status: 'failed', message: 'first' },
+    { code: 'SAME_CODE', status: 'failed', message: 'second' },
+  ]);
+  assert.equal(new Set(fallback.map((check) => check.location)).size, 2);
+});
+
+test('P0-A: invoice_number longer than 100 characters is rejected before persist', () => {
+  const result = checkFixture('valid-standard.xml');
+  const tooLong = {
+    ...result,
+    extracted: { ...result.extracted, invoiceNumber: 'A'.repeat(101) },
+  };
+
+  assert.throws(
+    () => toPersistInvoice(tooLong),
+    (error) => error && error.code === 'INVOICE_NUMBER_TOO_LONG',
+  );
+  assert.throws(
+    () => toPersistPayload(tooLong),
+    (error) => error && error.code === 'INVOICE_NUMBER_TOO_LONG',
+  );
+});
+
+test('P0-A: mixed VAT rates are rejected instead of silently selecting one', () => {
+  const mixed = checkFixture('mixed-categories.xml');
+  assert.throws(
+    () => toPersistPayload(mixed),
+    (error) => error && error.code === 'MIXED_VAT_RATES',
+  );
+
+  const standard = checkFixture('valid-standard.xml');
+  assert.equal(decimalToMinor(toPersistInvoice(standard).vat_rate), 1500n);
+});
+
+test('P0-A: XML content in details or summary is rejected while short text is allowed', () => {
+  assert.throws(
+    () => toPersistChecks([{
+      code: 'X',
+      status: 'passed',
+      message: 'ok',
+      details: { note: '<?xml version="1.0"?>' },
+    }]),
+    (error) => error && error.code === 'XML_CONTENT_FORBIDDEN',
+  );
+
+  const longXml = `<invoice>${'a'.repeat(600)}</invoice>`;
+  assert.throws(
+    () => toPersistChecks([{
+      code: 'X',
+      status: 'passed',
+      message: 'ok',
+      details: { note: longXml },
+    }]),
+    (error) => error && error.code === 'XML_CONTENT_FORBIDDEN',
+  );
+
+  assert.doesNotThrow(() => toPersistChecks([{
+    code: 'X',
+    status: 'passed',
+    message: 'ok',
+    details: { note: '<short>' },
+  }]));
+
+  const result = checkFixture('valid-standard.xml');
+  assert.throws(
+    () => toPersistPayload({
+      ...result,
+      summary: { ...result.summary, note: '<?xml version="1.0"?>' },
+    }),
+    (error) => error && error.code === 'XML_CONTENT_FORBIDDEN',
+  );
 });

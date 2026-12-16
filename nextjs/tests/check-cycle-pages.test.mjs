@@ -15,7 +15,7 @@ test('the sidebar check link opens /check instead of the marketing root', async 
   assert.match(shell, /label: 'فحص فاتورة', href: '\/check'/);
 });
 
-test('the check page saves invoices through Supabase and blocks viewers', async () => {
+test('the check page saves manual invoices through Supabase and blocks viewers', async () => {
   const page = await read('app/check/page.tsx');
   assert.match(page, /from\('invoices'\)/);
   assert.match(page, /\.insert\(/);
@@ -24,9 +24,26 @@ test('the check page saves invoices through Supabase and blocks viewers', async 
   assert.match(page, /owner|accountant|hasWriteRole/);
   assert.match(page, /ليس لديك صلاحية لتنفيذ هذا الإجراء\./);
   assert.match(page, /INITIAL_CHECK_SCOPE/);
-  assert.match(page, /فحص XML غير مفعّل بعد/);
+  assert.match(page, /هذا الفحص الحسابي اليدوي مستقل عن فحص XML/);
   assert.doesNotMatch(page, /localStorage|sessionStorage/);
   assert.doesNotMatch(page, /service_role/);
+});
+
+test('the check page sends XML through start_check_run and the upload-xml Edge Function', async () => {
+  const page = await read('app/check/page.tsx');
+  assert.match(page, /start_check_run/);
+  assert.match(page, /functions\.invoke\('upload-xml'/);
+  assert.match(page, /sha256Hex/);
+  assert.match(page, /buildXmlIdempotencyKey/);
+  assert.match(page, /XML_UPLOAD_MIME_TYPES/);
+  assert.match(page, /XML_CHECK_SCOPE/);
+  assert.match(page, /getXmlResultView/);
+  assert.match(page, /invoice_checks/);
+  assert.match(page, /idempotent/);
+  assert.match(page, /xmlNewRunAllowed/);
+  assert.doesNotMatch(page, /localStorage|sessionStorage/);
+  assert.doesNotMatch(page, /service_role/);
+  assert.doesNotMatch(page, /mark_cleanup_required|storage_missing_verified/);
 });
 
 test('invoice details and report read persisted invoices, not demo storage', async () => {
