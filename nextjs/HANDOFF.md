@@ -161,3 +161,20 @@
 - إعادة اختبار التكرار حيًا: ظهر رابط الفاتورة، وفُتح `INV-STANDARD-001` للعميل nouri بإجمالي SAR 115، وسُجّل run جديد `failed` / `ACTIVE_OBJECT_EXISTS`.
 - العدادات بعد إعادة الاختبار: `xml_check_runs=11`، `invoice_files=4`، `invoices=5`، `invoice_checks=44`، `reports=1`، وStorage objects=4.
 - رسالة `malformed` العربية مثبتة باختبار وحدة، ولم تُعَد حيًا بملف جديد في هذه الجولة.
+
+## اختبارات العزل والأدوار على Staging — 2026-12-17
+- جميع الاختبارات نُفّذت على `fatoracheck-staging` فقط، ولم يُلمس Production.
+- الجرد قبل الاختبار: 3 مؤسسات active، و3 owners، وviewer واحد، ولا يوجد accountant دائم.
+- حساب `viewer-test@example.com` عضو viewer في FatoraCheck Staging Office، بينما بيانات XML الناجحة الأولى كانت في مؤسسة nouri.
+- في واجهة `/check` ظهر تنبيه أن viewer يستطيع رؤية النتيجة ولا يستطيع رفع XML، وكان زر اختيار الملف معطلًا، فلم يستطع بدء الرفع من الواجهة.
+- دعم الكود والاختبار الآلي: Edge Function تسمح فقط بـ owner وaccountant وترجع `403 FORBIDDEN` لغيرهما، وRPC بداية الفحص يشترط owner أو accountant. اختبار `tests/p0b2-edge.test.mjs` يثبت رفض viewer والمؤسسة الأخرى دون upload أو ملفات أو objects. هذا إثبات آلي وليس بديلًا عن الاختبار الحي.
+- قائمة فواتير viewer أظهرت `TEST-001` الخاصة بـ FatoraCheck Staging Office فقط، ولم تظهر `INV-STANDARD-001` الخاصة بمؤسسة nouri.
+- فتح رابط فاتورة `INV-STANDARD-001` مباشرة بحساب viewer أظهر "الفاتورة غير موجودة" دون كشف الرقم أو العميل أو المجموع.
+- فتح الرابط نفسه بحساب `test-owner@example.com`، وهو owner في FatoraCheck Staging Office، أظهر النتيجة نفسها دون كشف أي معلومة من مؤسسة nouri.
+- لاختبار accountant دون إنشاء حساب جديد، غُيّر دور `viewer-test@example.com` مؤقتًا على staging من viewer إلى accountant، ثم سُجّل الدخول ورُفع `valid-standard.xml` لعميل Test Client - FatoraCheck، وكانت النتيجة `passed`.
+- قبول الملف نفسه في مؤسسة ثانية يثبت أن منع التكرار محصور داخل المؤسسة نفسها وليس عالميًا.
+- مباشرة بعد الاختبار أُعيد الدور إلى viewer وتم التحقق من ذلك؛ لم يبق أي تبديل مؤقت.
+- لم يُنشأ حساب جديد في هذه الجولة.
+- العدادات بعد الاختبار: `xml_check_runs=12`، `invoice_files=5`، `invoices=6`، `invoice_checks=68`، `reports=2`، Storage objects=5.
+- التوزيع: FatoraCheck Staging Office لديها runs=1 وfiles=1 وinvoices=2 وreports=1؛ ومؤسسة nouri لديها runs=11 وfiles=4 وinvoices=2 وreports=1؛ ومؤسسة erref abdennour لديها runs=0 وfiles=0 وinvoices=2 وreports=0.
+- ما زال إنشاء حساب accountant دائم للاختبارات المستقبلية اختياريًا، وليس شرطًا لإثبات الدور في هذه الجولة.
